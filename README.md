@@ -30,6 +30,7 @@ For 64-bit computers (x86-64). Java is included.
 |---|---|
 | Profiles: create, edit, duplicate, delete, group, search, favorite, default | Works |
 | Import of `.ovpn` and WireGuard `.conf` files | Works |
+| Moving all or selected profiles to another computer with one file, with passwords and keys if you want. The file is then encrypted with a password you choose | Works, tested between two copies of UniVPN on Linux. Not yet tried between different systems |
 | Credentials in the system keyring (Secret Service) | Works |
 | Dashboard list of all profiles with search, favorites and groups; connecting or switching with one click | Works |
 | User Guideline: step-by-step setup for Sophos, FortiClient, Cisco, AWS, pfSense, routers, Windows Server, Synology, VPN services and every VPN type | Works. The examples are checked against the real forms |

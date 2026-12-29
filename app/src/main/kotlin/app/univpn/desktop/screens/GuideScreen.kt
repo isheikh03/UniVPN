@@ -128,6 +128,10 @@ private fun SetUp(guide: Guide, readiness: Map<VpnProtocol, Readiness>, onCheck:
         Heading("What you need")
         guide.needs.forEach { Point(it) }
     }
+    if (guide.steps.isNotEmpty()) UniCard(spacing = 16.dp) {
+        Heading("Step by step")
+        Steps(guide.steps)
+    }
     guide.ways.forEach { way ->
         UniCard(spacing = 16.dp) {
             Heading(way.title ?: "Set it up")
@@ -148,7 +152,7 @@ private fun SetUp(guide: Guide, readiness: Map<VpnProtocol, Readiness>, onCheck:
 @Composable
 private fun Help(guide: Guide) {
     if (guide.problems.isNotEmpty()) UniCard {
-        if (guide.ways.isNotEmpty()) Heading("If something doesn't work")
+        if (guide.ways.isNotEmpty() || guide.steps.isNotEmpty()) Heading("If something doesn't work")
         guide.problems.forEachIndexed { i, (problem, answer) ->
             if (i > 0) Rule()
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -64,10 +64,14 @@ class FakeGroups : GroupRepository {
 class FakeVault : SecretVault {
     val data = mutableMapOf<Pair<ProfileId, SecretName>, String>()
     var failing = false
+
+    /** So many secrets still fit. */
+    var failAfter = Int.MAX_VALUE
     private fun guard() { if (failing) throw VaultException("The keyring is locked.") }
     override suspend fun status() = VaultStatus.Ready("Test")
     override suspend fun put(profile: ProfileId, name: SecretName, value: SecretValue, label: String) {
         guard()
+        if (failAfter-- <= 0) throw VaultException("The keyring is locked.")
         data[profile to name] = value.use { String(it) }
     }
     override suspend fun get(profile: ProfileId, name: SecretName): SecretValue? { guard(); return data[profile to name]?.let(SecretValue::of) }

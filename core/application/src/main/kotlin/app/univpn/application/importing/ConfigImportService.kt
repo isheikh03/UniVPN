@@ -1,5 +1,6 @@
 package app.univpn.application.importing
 
+import app.univpn.application.transfer.ProfileFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -31,6 +32,7 @@ class ConfigImportService(
     }
 
     fun parse(fileName: String, bytes: ByteArray, files: CompanionFiles): ImportResult {
+        if (ProfileFile.isOne(bytes)) return failure("This file has profiles exported from UniVPN. Open VPN Profiles and select Import.")
         val text = decode(bytes) ?: return failure("This is not a text file, so it can't be a VPN configuration.")
         val importer = importers.firstOrNull { it.accepts(fileName, text) }
             ?: return failure("UniVPN doesn't recognize this file. It can import OpenVPN (.ovpn) and WireGuard (.conf) files.")

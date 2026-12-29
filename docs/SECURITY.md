@@ -8,6 +8,8 @@
 | Secrets in logs | Not logged, and masked as a second barrier | `SafetyTest` |
 | Secrets seen on D-Bus | Encrypted Secret Service session (Diffie-Hellman, AES) | `SessionCipherTest`, `keyringTest` |
 | Imported files running commands | Allow-list of directives; the rest is blocked or dropped | `ConfigImportTest` |
+| Exported profiles in the wrong hands | Passwords and keys are only in the file if the user chooses a password for it. The whole file is then encrypted with AES-256-GCM, and the key is made from the password with 600,000 rounds of PBKDF2. Only the user may read the file, where the disk supports that | `ProfileTransferTest` |
+| A manipulated file with exported profiles | It goes through the same checks as the forms and the `.ovpn` import. Unknown parts are left out, and existing profiles are never changed | `ProfileTransferTest` |
 | Imported files reading other files | Same folder only, no symbolic links, 1 MiB limit | `ConfigImportTest` |
 | Unverified servers | OpenVPN files without a CA are not connected. A server check that the plugin cannot perform blocks the connection | `OpenVpnPlannerTest`, `LiveOpenVpnTest` |
 | Account lockout | A refused password is never sent again without asking | `OpenVpnEngineTest`, `LiveOpenVpnTest` |
@@ -55,6 +57,7 @@ UniVPN runs without administrator rights and contacts no server. It reads the ne
 - **Notifications and the tray menu** show profile names, and your desktop may show them on the lock screen. They never contain addresses or passwords. Notifications can be turned off in Settings.
 - **Private key fields that span several lines** (SSH) are visible while you paste them.
 - **The Secret Service transport** uses the 1024-bit group its specification requires. It protects against passive recording of the local bus, not a strong active attacker.
+- **Exported profiles** are as safe as the password of the file. Someone who has the file can try out passwords for as long as they like, so choose a long one and delete the file after the move. A file without a password shows servers and usernames, and nobody notices if it was changed on the way.
 - **Legacy PPTP** is hidden unless enabled in Settings, and always marked insecure.
 
 ## Review of version 0.9.0

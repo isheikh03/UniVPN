@@ -21,12 +21,16 @@ import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
+
+/** A profile from another computer. [group] is a name, because every computer has its own ids. */
+data class NewProfile(val draft: ProfileDraft, val group: String? = null, val isFavorite: Boolean = false, val isDefault: Boolean = false)
 
 /**
  * Creates and changes profiles, keeping the database and the credential vault consistent.
@@ -47,19 +51,72 @@ class ProfileService(
     suspend fun create(draft: ProfileDraft): Outcome<VpnProfile> = write("create profile") {
         val errors = ProfileValidator.validate(draft)
         if (errors.isNotEmpty()) return@write Outcome.Failed(AppError.Invalid(errors))
-        val now = clock.instant()
-        val profile = build(
-            draft,
-            VpnProfile(
-                id = ProfileId.new(), name = "", protocol = draft.protocol, server = null, username = null,
-                groupId = null, isFavorite = false, isDefault = profiles.all().isEmpty(), options = emptyMap(),
-                config = draft.config, secrets = emptySet(), createdAt = now, updatedAt = now, lastConnectedAt = null,
-            ),
-        )
+        val profile = fresh(draft, isDefault = profiles.all().isEmpty())
         store(profile, draft.provided())
         log.atInfo().addKeyValue("protocol", profile.protocol.id).log("Profile created")
         Outcome.Ok(profile)
     }
+
+    /**
+     * Adds all of [entries], or none if one fails. Nothing that exists is changed: a name that is taken gets a number.
+     * Unlike in [create], passwords and keys may be missing, because the file may come without them.
+     */
+    suspend fun addAll(entries: List<NewProfile>): Outcome<List<VpnProfile>> = write("add profiles") {
+        val errors = entries.flatMap { (draft) ->
+            ProfileValidator.validate(draft, ProtocolForm.fields(draft.protocol, draft.values).mapNotNull { it.secretName }.toSet())
+        }
+        if (errors.isNotEmpty()) return@write Outcome.Failed(AppError.Invalid(errors))
+        val existing = profiles.all()
+        val names = existing.map { it.name }.toMutableSet()
+        val first = if (existing.isEmpty()) entries.firstOrNull { it.isDefault } ?: entries.firstOrNull() else null
+        val known = groups.observeAll().first().toMutableList()
+        val newGroups = mutableListOf<ProfileGroup>()
+        val added = mutableListOf<VpnProfile>()
+        try {
+            entries.forEach { entry ->
+                val group = entry.group?.trim()?.let { name ->
+                    known.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                        ?: ProfileGroup(GroupId.new(), name).also { groups.save(it); known += it; newGroups += it }
+                }
+                val name = entry.draft.name.trim().let { wanted -> if (wanted in names) numbered(wanted, names) { "$it" } else wanted }
+                names += name
+                val profile = fresh(entry.draft.copy(name = name, groupId = group?.id), entry === first, entry.isFavorite)
+                store(profile, entry.draft.provided())
+                added += profile
+            }
+        } catch (e: Throwable) {
+            undo(added, newGroups)
+            throw e
+        }
+        log.atInfo().addKeyValue("count", added.size).log("Profiles added")
+        Outcome.Ok(added)
+    }
+
+    private suspend fun undo(added: List<VpnProfile>, newGroups: List<ProfileGroup>) = withContext(NonCancellable) {
+        added.forEach { discard(it.id, it.secrets) }
+        try {
+            added.forEach { profiles.delete(it.id) }
+            newGroups.forEach { groups.delete(it.id) }
+        } catch (e: StorageException) {
+            log.error("Could not remove profiles after a failed import", e)
+        }
+    }
+
+    private fun fresh(draft: ProfileDraft, isDefault: Boolean, isFavorite: Boolean = false): VpnProfile {
+        val now = clock.instant()
+        return build(
+            draft,
+            VpnProfile(
+                id = ProfileId.new(), name = "", protocol = draft.protocol, server = null, username = null,
+                groupId = null, isFavorite = isFavorite, isDefault = isDefault, options = emptyMap(),
+                config = draft.config, secrets = emptySet(), createdAt = now, updatedAt = now, lastConnectedAt = null,
+            ),
+        )
+    }
+
+    /** The first free name with [label] in parentheses. */
+    private fun numbered(name: String, taken: Set<String>, label: (Int) -> String): String =
+        generateSequence(2) { it + 1 }.map { "${name.take(MAX_COPY_BASE)} (${label(it)})" }.first { it !in taken }
 
     /** Empty secrets in [draft] keep the stored value; names in [forget] are removed from the vault. */
     suspend fun update(id: ProfileId, draft: ProfileDraft, forget: Set<SecretName> = emptySet()): Outcome<VpnProfile> =
@@ -91,10 +148,7 @@ class ProfileService(
         val source = profiles.find(id) ?: return@write missing()
         val now = clock.instant()
         val names = profiles.all().map { it.name }.toSet()
-        val base = source.name.take(MAX_COPY_BASE)
-        val name = generateSequence(1) { it + 1 }
-            .map { if (it == 1) "$base (copy)" else "$base (copy $it)" }
-            .first { it !in names }
+        val name = "${source.name.take(MAX_COPY_BASE)} (copy)".takeIf { it !in names } ?: numbered(source.name, names) { "copy $it" }
         val secrets = source.secrets.mapNotNull { n -> vault.get(id, n)?.let { n to it } }.toMap()
         val copy = source.copy(
             id = ProfileId.new(), name = name, isDefault = false, isFavorite = false,

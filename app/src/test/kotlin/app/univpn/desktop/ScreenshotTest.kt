@@ -23,6 +23,7 @@ import app.univpn.desktop.design.UniTheme
 import app.univpn.desktop.model.DashboardState
 import app.univpn.desktop.model.Destination
 import app.univpn.desktop.model.Guides
+import app.univpn.desktop.model.TransferState
 import app.univpn.desktop.screens.DashboardScreen
 import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue
@@ -279,6 +280,49 @@ class ScreenshotTest {
             mainClock.advanceTimeBy(500)
             val image = onAllNodes(isRoot()).onLast().captureToImage()
             Files.write(target.resolve("state-sign-in.png"), checkNotNull(Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData()).bytes)
+        }
+    }
+
+    /** Also in the smallest window, where the dialog has to scroll. */
+    @Test
+    fun `export and import`() {
+        for ((name, theme, size) in listOf(Triple("light", ThemeMode.LIGHT, 1140 to 860), Triple("dark", ThemeMode.DARK, 1140 to 860), Triple("small", ThemeMode.LIGHT, 900 to 600))) {
+            val folder = Files.createDirectory(dir.resolve(name))
+            val file = folder.resolve("move.univpn")
+            TestApp(folder, AppSettings(onboardingCompleted = true, theme = theme, reduceMotion = true)).use { app ->
+                if (name == "dark") seedMany(app)
+                seed(app)
+                runDesktopComposeUiTest(size.first, size.second) {
+                    setContent { App(app.models, app.desktop, dir) }
+                    fun dialog(part: String) {
+                        waitUntil(timeoutMillis = 8_000) { onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+                        mainClock.advanceTimeBy(500)
+                        waitForIdle()
+                        val image = onAllNodes(isRoot()).onLast().captureToImage()
+                        Files.write(target.resolve("transfer-$name-$part.png"), checkNotNull(Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData()).bytes)
+                    }
+                    waitUntil(timeoutMillis = 8_000) { app.models.profiles.state.value.all.isNotEmpty() }
+                    app.models.navigator.open(Destination.PROFILES)
+                    capture("transfer-$name-page")
+                    app.models.transfer.startExport()
+                    dialog("export")
+                    app.models.transfer.changeExport { it.copy(withSecrets = false) }
+                    dialog("export-plain")
+                    app.models.transfer.changeExport { it.copy(withSecrets = true, password = "three green apples", repeated = "three green apples") }
+                    app.models.transfer.export(file)
+                    waitUntil(timeoutMillis = 8_000) { app.models.transfer.state.value == null }
+                    app.models.profiles.delete(app.models.profiles.state.value.all.first { it.name == "Office" })
+                    waitUntil(timeoutMillis = 8_000) { app.models.profiles.state.value.all.none { it.name == "Office" } }
+                    app.models.transfer.open(file)
+                    waitUntil(timeoutMillis = 8_000) { app.models.transfer.state.value is TransferState.Unlock }
+                    dialog("password")
+                    app.models.transfer.typePassword("three green apples")
+                    app.models.transfer.unlock()
+                    waitUntil(timeoutMillis = 8_000) { app.models.transfer.state.value is TransferState.Import }
+                    dialog("import")
+                    app.models.transfer.close()
+                }
+            }
         }
     }
 

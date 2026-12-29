@@ -84,11 +84,14 @@ class FakeKillSwitch : KillSwitch {
 class FakeDesktop : DesktopActions {
     var configuration: Path? = null
     var copied: String? = null
+    var profiles: Path? = null
     var opened: String? = null
     var hasBrowser = true
     override fun pickConfiguration() = configuration
     override fun pickBackup(): Path? = null
     override fun chooseBackupTarget(suggestedName: String): Path? = null
+    override fun pickProfiles() = profiles
+    override fun chooseProfilesTarget(suggestedName: String) = profiles
     override fun copy(text: String) { copied = text }
     override fun openFolder(folder: Path) = true
     override fun openLink(address: String): Boolean { if (hasBrowser) opened = address; return hasBrowser }

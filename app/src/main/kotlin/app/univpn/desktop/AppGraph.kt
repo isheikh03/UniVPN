@@ -6,6 +6,7 @@ import app.univpn.application.ProfileService
 import app.univpn.application.SettingsService
 import app.univpn.application.SystemReportService
 import app.univpn.application.importing.ConfigImportService
+import app.univpn.application.transfer.ProfileTransferService
 import app.univpn.application.ports.DatabaseMaintenance
 import app.univpn.application.ports.GroupRepository
 import app.univpn.application.ports.HistoryRepository
@@ -23,6 +24,7 @@ import app.univpn.desktop.model.NetworkViewModel
 import app.univpn.desktop.model.ProfilesViewModel
 import app.univpn.desktop.model.SettingsViewModel
 import app.univpn.desktop.model.ShellViewModel
+import app.univpn.desktop.model.TransferViewModel
 import app.univpn.persistence.Database
 import app.univpn.persistence.SqliteGroupRepository
 import app.univpn.persistence.SqliteHistoryRepository
@@ -44,6 +46,7 @@ fun appModule(database: Database, scope: CoroutineScope): Module = module {
 
     single { ConnectionCoordinator(get(), get(), get(), get(), get(), get(), scope, get()) }
     single { ProfileService(get(), get(), get()) }
+    single { ProfileTransferService(get(), get(), get(), get()) }
     single { SettingsService(get(), get()) }
     single { SystemReportService(get(), get(), get()) }
     single { ConfigImportService() }
@@ -54,6 +57,7 @@ fun appModule(database: Database, scope: CoroutineScope): Module = module {
     single { NetworkViewModel(get(), get(), scope) }
     single { DashboardViewModel(get(), get(), get(), get(), get<NetworkViewModel>().status, scope) }
     single { ProfilesViewModel(get(), get(), get<ConnectionCoordinator>().state, get(), scope) }
+    single { TransferViewModel(get(), get(), get(), scope) }
     single { AddVpnViewModel(get(), get(), get(), get(), get(), scope) }
     single { GuideViewModel(get(), scope) }
     single { BackgroundModel(get(), get(), get(), get(), scope) }
@@ -70,6 +74,7 @@ class AppModels(koin: Koin) {
     val network: NetworkViewModel = koin.get()
     val dashboard: DashboardViewModel = koin.get()
     val profiles: ProfilesViewModel = koin.get()
+    val transfer: TransferViewModel = koin.get()
     val addVpn: AddVpnViewModel = koin.get()
     val guide: GuideViewModel = koin.get()
     val history: HistoryViewModel = koin.get()

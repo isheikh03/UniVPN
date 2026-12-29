@@ -297,10 +297,11 @@ fun UniDialog(
     danger: Boolean = false,
     /** A second way to go on, as label and action. */
     alternative: Pair<String, () -> Unit>? = null,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) = AlertDialog(
     onDismiss,
-    confirmButton = { UniButton(confirm, onConfirm, kind = if (danger) ButtonKind.DANGER else ButtonKind.PRIMARY) },
+    confirmButton = { UniButton(confirm, onConfirm, kind = if (danger) ButtonKind.DANGER else ButtonKind.PRIMARY, enabled = enabled) },
     dismissButton = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             UniButton("Cancel", onDismiss, kind = ButtonKind.SECONDARY)

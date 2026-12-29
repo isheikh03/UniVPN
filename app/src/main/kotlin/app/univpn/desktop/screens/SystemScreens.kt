@@ -235,7 +235,7 @@ fun SettingsScreen(
             ) { UniButton("Remove all", { dialog = SettingsDialog.FORGET }, kind = ButtonKind.SECONDARY, enabled = state.vault !is VaultStatus.Unavailable) }
         }
         Section("Your data") {
-            SettingRow("Back up", "Saves profiles, groups, history and settings to one file. Passwords and keys are not included.") {
+            SettingRow("Back up", "Saves profiles, groups, history and settings to one file. Passwords and keys are not included. To move profiles to another computer, use Export in VPN Profiles.") {
                 UniButton("Back up", onBackup, kind = ButtonKind.SECONDARY, enabled = !state.busy)
             }
             SettingRow("Restore", "Replaces everything in UniVPN with a backup. A copy of the current data is kept.") {

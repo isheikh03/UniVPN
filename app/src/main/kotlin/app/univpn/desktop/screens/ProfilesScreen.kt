@@ -72,15 +72,19 @@ import app.univpn.domain.VpnProtocol
 private val BESIDE = 14.dp
 
 @Composable
-fun ProfilesScreen(state: ProfilesState, model: ProfilesViewModel, onAdd: () -> Unit) {
+fun ProfilesScreen(state: ProfilesState, model: ProfilesViewModel, onImport: () -> Unit, onExport: () -> Unit, onAdd: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val listWidth = (maxWidth * 0.26f).coerceIn(320.dp, 420.dp)
         Column(Modifier.widthIn(max = PageWidth.WIDE + 72.dp).fillMaxSize().padding(start = 36.dp, end = 36.dp, top = 30.dp, bottom = 20.dp), Arrangement.spacedBy(18.dp)) {
-            PageTitle("VPN Profiles", actions = { UniButton("Add VPN", onAdd, icon = UniIcons.Add) })
+            PageTitle("VPN Profiles", actions = {
+                UniButton("Import", onImport, kind = ButtonKind.SECONDARY, icon = UniIcons.Down)
+                if (state.all.isNotEmpty()) UniButton("Export", onExport, kind = ButtonKind.SECONDARY, icon = UniIcons.Up)
+                UniButton("Add VPN", onAdd, icon = UniIcons.Add)
+            })
             when {
                 !state.loaded -> Unit
                 state.all.isEmpty() -> UniCard {
-                    EmptyState(UniIcons.Profiles, "No profiles yet", "A profile holds everything needed to reach one VPN.") {
+                    EmptyState(UniIcons.Profiles, "No profiles yet", "A profile holds everything needed to reach one VPN. Do you have some on another computer? Export them there, then select Import here.") {
                         UniButton("Add VPN", onAdd, icon = UniIcons.Add)
                     }
                 }

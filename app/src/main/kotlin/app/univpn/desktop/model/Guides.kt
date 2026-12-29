@@ -30,6 +30,8 @@ data class Guide(
     val keywords: String = "",
     /** What to have at hand, or to ask the administrator for. */
     val needs: List<String> = emptyList(),
+    /** For guides that aren't about setting up a VPN. */
+    val steps: List<String> = emptyList(),
     val ways: List<GuideWay> = emptyList(),
     val problems: List<Pair<String, String>> = emptyList(),
     /** What doesn't work or hasn't been tried. */
@@ -510,6 +512,26 @@ object Guides {
             ),
             problems = listOf("It connects, but nothing loads, or the test fails" to "The encryption type or password is wrong. Both must match the server exactly."),
             limits = listOf("Links that start with ss:// can't be imported. Encryption types that start with 2022- need shadowsocks-rust."),
+        ),
+        Guide(
+            "move", "Move profiles to another computer", "Export all or some of your profiles, and import them there.", GuideGroup.HELP,
+            keywords = "export import transfer copy move new pc laptop backup share file univpn windows linux mac",
+            needs = listOf("UniVPN on both computers. They may have different systems, such as Linux and Windows", "A way to carry a file, such as a USB stick"),
+            steps = listOf(
+                "On the old computer, open VPN Profiles and select Export.",
+                "All profiles are selected. Clear those that should stay behind.",
+                "Leave \"Include saved passwords and keys\" on, and choose a password for the file. Select Export and save the file.",
+                "Take the file to the other computer. There, open VPN Profiles, select Import and choose it.",
+                "Enter the password of the file, check the list and select Import.",
+                "Delete the file when all your profiles work.",
+            ),
+            problems = listOf(
+                "You forgot the password of the file" to "Nobody can open it then. Export the profiles again and choose a new password.",
+                "A profile is marked \"Already here\"" to "The other computer has one with the same name, server and username. If you select it anyway, it's added as a second one. Nothing is ever replaced.",
+                "An OpenVPN profile doesn't connect after a move without passwords and keys" to "Its private key stayed behind. Export it again with passwords and keys, or import its .ovpn file.",
+                "You're asked about the server's fingerprint again" to "Each computer remembers for itself which servers you trust. Compare the fingerprint as you did the first time.",
+            ),
+            limits = listOf("The history and the settings of UniVPN don't move along.", "Some VPN types need an extra program. The profile's page says so if it's missing."),
         ),
         Guide(
             "failed", "When a connection fails", "What to check, in this order.", GuideGroup.HELP,

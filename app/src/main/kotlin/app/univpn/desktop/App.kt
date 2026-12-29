@@ -40,6 +40,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.univpn.application.transfer.ProfileTransferService
 import app.univpn.desktop.design.Dot
 import app.univpn.desktop.design.Muted
 import app.univpn.desktop.design.Uni
@@ -57,6 +58,7 @@ import app.univpn.desktop.screens.HistoryScreen
 import app.univpn.desktop.screens.OnboardingScreen
 import app.univpn.desktop.screens.ProfilesScreen
 import app.univpn.desktop.screens.SettingsScreen
+import app.univpn.desktop.screens.TransferDialogs
 import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.ConnectionState
 import java.nio.file.Path
@@ -115,7 +117,11 @@ private fun Content(destination: Destination, models: AppModels, desktop: Deskto
         }
         Destination.PROFILES -> {
             val state by models.profiles.state.collectAsState()
-            ProfilesScreen(state, models.profiles) { open(Destination.ADD) }
+            val transfer by models.transfer.state.collectAsState()
+            ProfilesScreen(state, models.profiles, onImport = { desktop.pickProfiles()?.let(models.transfer::open) }, onExport = models.transfer::startExport) { open(Destination.ADD) }
+            transfer?.let {
+                TransferDialogs(it, models.transfer) { desktop.chooseProfilesTarget("univpn-profiles-${LocalDate.now()}${ProfileTransferService.ENDING}")?.let(models.transfer::export) }
+            }
         }
         Destination.ADD -> {
             val state by models.addVpn.state.collectAsState()

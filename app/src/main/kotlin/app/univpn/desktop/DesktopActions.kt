@@ -1,5 +1,6 @@
 package app.univpn.desktop
 
+import app.univpn.application.transfer.ProfileTransferService
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
@@ -13,6 +14,8 @@ interface DesktopActions {
     fun pickConfiguration(): Path?
     fun pickBackup(): Path?
     fun chooseBackupTarget(suggestedName: String): Path?
+    fun pickProfiles(): Path?
+    fun chooseProfilesTarget(suggestedName: String): Path?
     fun copy(text: String)
 
     /** Returns false when the desktop has no file manager that can be opened. */
@@ -30,6 +33,12 @@ class AwtDesktopActions(private val owner: () -> Frame?) : DesktopActions {
     override fun pickBackup() = dialog("Choose a UniVPN backup", FileDialog.LOAD) { setFilenameFilter { _, name -> name.endsWith(".db", true) } }
 
     override fun chooseBackupTarget(suggestedName: String) = dialog("Save backup", FileDialog.SAVE) { file = suggestedName }
+
+    override fun pickProfiles() = dialog("Choose a file with exported profiles", FileDialog.LOAD) {
+        setFilenameFilter { _, name -> name.endsWith(ProfileTransferService.ENDING, true) }
+    }
+
+    override fun chooseProfilesTarget(suggestedName: String) = dialog("Export profiles", FileDialog.SAVE) { file = suggestedName }
 
     override fun copy(text: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 

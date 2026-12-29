@@ -66,4 +66,4 @@ erDiagram
 4. A damaged database is reported at startup. The user can start with empty data, and the damaged file is renamed and kept.
 5. Restoring checks the backup first and keeps a copy of the current data in `backups/before-restore-*.db`.
 
-Backups contain no passwords or keys. After restoring on another computer, UniVPN asks for them again.
+Backups contain no passwords or keys. After restoring on another computer, UniVPN asks for them again. To move profiles together with their passwords, use **Export** in VPN Profiles: it writes its own encrypted file (`ProfileFile`), not a database.

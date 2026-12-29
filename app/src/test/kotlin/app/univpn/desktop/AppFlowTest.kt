@@ -331,6 +331,70 @@ class AppFlowTest {
     }
 
     @Test
+    fun `selected profiles move to another computer with their passwords`() {
+        val file = dir.resolve("move.univpn")
+        app { app ->
+            seed(app)
+            app.desktop.profiles = file
+            app.models.navigator.open(Destination.PROFILES)
+            click("Export")
+            waitFor(hasText("$SEEDS of $SEEDS selected"))
+            // Everything off, then two on.
+            click("Select all")
+            onNode(hasText("Export 0 profiles") and hasClickAction()).assertIsNotEnabled()
+            click("Office")
+            click("Jump host")
+            waitFor(hasText("2 of $SEEDS selected"))
+            click("Export 2 profiles")
+            waitFor(hasText("Use at least 10 characters."))
+            type("Password for the file", "three green apples")
+            type("Repeat the password", "three green")
+            click("Export 2 profiles")
+            waitFor(hasText("The two passwords are different."))
+            assertFalse(Files.exists(file))
+            type("Repeat the password", " apples")
+            click("Export 2 profiles")
+            waitUntil(timeoutMillis = 8_000) { app.models.transfer.state.value == null }
+            assertTrue(Files.exists(file))
+        }
+        TestApp(Files.createDirectory(dir.resolve("other"))).use { other ->
+            runDesktopComposeUiTest(1140, 900) {
+                setContent { App(other.models, other.desktop, dir) }
+                waitUntil(timeoutMillis = 8_000) { other.models.shell.state.value != null }
+                other.desktop.profiles = file
+                other.models.navigator.open(Destination.PROFILES)
+                waitFor(hasText("No profiles yet"))
+                click("Import")
+                type("Password of the file", "wrong password")
+                click("Open")
+                waitFor(hasText("This password doesn't open the file.", substring = true))
+                onNode(hasContentDescription("Password of the file") and hasSetTextAction()).performTextClearance()
+                type("Password of the file", "three green apples")
+                click("Open")
+                waitFor(hasText("2 of 2 selected"))
+                click("Import 2 profiles")
+                waitUntil(timeoutMillis = 8_000) { profiles(other).size == 2 }
+                val saved = profiles(other)
+                assertEquals(setOf("Office", "Jump host"), saved.map { it.name }.toSet())
+                assertEquals(setOf("pw"), other.vault.data.values.toSet())
+                assertEquals(saved.map { it.id }.toSet(), other.vault.data.keys.map { it.first }.toSet())
+                waitUntil(timeoutMillis = 8_000) { other.models.transfer.state.value == null }
+
+                // A second time, nothing is selected, because everything is there.
+                click("Import")
+                type("Password of the file", "three green apples")
+                click("Open")
+                waitFor(hasText("0 of 2 selected"))
+                assertEquals(2, onAllNodes(hasText("Already here", substring = true)).fetchSemanticsNodes().size)
+                click("Office")
+                click("Import 1 profile")
+                waitUntil(timeoutMillis = 8_000) { profiles(other).any { it.name == "Office (2)" } }
+            }
+        }
+        Files.walk(dir).filter(Files::isRegularFile).forEach { assertFalse("three green apples" in Files.readString(it, Charsets.ISO_8859_1), "$it") }
+    }
+
+    @Test
     fun `every page opens`() = app { app ->
         Destination.entries.forEach { page ->
             app.models.navigator.open(page)
