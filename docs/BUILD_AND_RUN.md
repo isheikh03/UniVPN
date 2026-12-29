@@ -23,6 +23,18 @@
 | `scripts/libraries.py notices` | Updates `packaging/THIRD-PARTY.txt`, the licenses of these libraries |
 | `./gradlew :app:renderIcon` | Redraws the icon files |
 
+`UNIVPN_PACKAGES=<full path of a folder>` makes the Linux and Windows builds write there, and `packaging/linux/test.sh` read from there. Use it for trial builds: without it they replace the published packages of the same version in `build/packages`.
+
+### How the packages stay small
+
+All three builds run `packaging/slim.py` on UniVPN's libraries. It only changes the packages, not `./gradlew :app:run` or the tests:
+
+- **Compose, coroutines and BouncyCastle** lose the classes that UniVPN never reaches. ProGuard finds them by the rules in `packaging/slim.pro`. It renames and rewrites nothing. BouncyCastle keeps every algorithm that it offers.
+- **SQLite** comes with a library for 20 systems. Only the one for the package's own system stays.
+- **The `.jar` files** are stored without compression, because the package compresses all of them together, which works much better.
+
+A class that is only found by its name while UniVPN runs is invisible to ProGuard. If a package fails with `ClassNotFoundException` or `NoSuchMethodError` but `./gradlew :app:run` works, add that class to `packaging/slim.pro`. The tests don't notice this, so after changing a library start the package and open every page.
+
 ### Live tests
 
 They need Docker without `sudo`, NetworkManager with the OpenVPN plugin, and a `docker0` bridge. Each test creates a real, temporary connection. Only the test networks `10.213.77.0/24`, `10.213.78.0/24` and `fd77:78::/64` are routed, saved connections are not touched, and the containers are removed at the end. The servers are in `scripts/openvpn-test-server`, `scripts/wireguard-test-server` and `scripts/proxy-test-server`.

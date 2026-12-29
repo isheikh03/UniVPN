@@ -1,9 +1,11 @@
 #!/bin/bash
 # Builds the Windows installer on Linux, into build/packages. Needs Docker, and downloads the Java for Windows the first time.
+# UNIVPN_PACKAGES=<full path> chooses another folder, so that a trial build leaves the published files alone.
 # On Windows itself, `gradlew :app:packageMsi` makes one too.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 here="$root/packaging/windows"
+out=${UNIVPN_PACKAGES:-$root/build/packages}
 version=$(sed -n 's/^univpn.version=//p' "$root/gradle.properties")
 
 # The Java for Windows, from Adoptium. It must be the same version as the one that Gradle uses.
@@ -24,12 +26,14 @@ linux_java=$(dirname "$(dirname "$(cat "$root/app/build/lab/java")")")
 grep -q "JAVA_RUNTIME_VERSION=\"$java" "$linux_java/release" || { echo "Gradle uses another Java than $java. Change the version in $0." >&2; exit 1; }
 
 # The program is the same as on Linux, except for the graphics library.
-work="$root/build/windows-work"; rm -rf "$work"; mkdir -p "$work/input/resources" "$root/build/packages"
+work="$root/build/windows-work"; rm -rf "$work"; mkdir -p "$work/input/resources" "$out"
 cp "$root"/app/build/compose/binaries/main/app/UniVPN/lib/app/*.jar "$work/input/"
+"$root/packaging/slim.py" Windows/x86_64 "$work/input"
 skiko=$(tr ':' '\n' < "$root/app/build/lab/classpath" | grep -m1 'skiko-awt-runtime-all.*\.jar$')
 unzip -qo "$skiko" skiko-windows-x64.dll skiko-windows-x64.dll.sha256 icudtl.dat -d "$work/input"
 "$linux_java/bin/jlink" --module-path "$tools/jmods/jdk-$java-jmods" --output "$work/runtime" --strip-java-debug-attributes --no-header-files --no-man-pages --strip-native-commands \
   --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.security.auth,jdk.unsupported
+find "$work/runtime" -name '*.lib' -delete # Only for compiling programs in C.
 cp "$here/univpn.ico" "$here/univpn.wxs" "$here/package.sh" "$root/packaging/THIRD-PARTY.txt" "$work/"
 # OpenConnect has licences of its own, so it only gets in when somebody decided that. See packaging/windows/openconnect/build.sh.
 if [ "${UNIVPN_OPENCONNECT:-0}" = 1 ]; then
@@ -41,8 +45,8 @@ chmod -R a+rX "$work"
 image=$(docker build -q "$here")
 name="univpn-windows-build-$$"; trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 docker run --name "$name" --network none -e VERSION="$version" -v "$work:/work:ro" -v "$tools/jdk/jdk-$java:/jdk:ro" "$image" bash /work/package.sh
-docker cp -q "$name:/tmp/UniVPN-$version.msi" "$root/build/packages/"
-cd "$root/build/packages"
+docker cp -q "$name:/tmp/UniVPN-$version.msi" "$out/"
+cd "$out"
 # Next to the Linux packages in the list, if packaging/linux/build.sh made one.
 { grep -v '\.msi$' SHA256SUMS 2>/dev/null || true; sha256sum "UniVPN-$version.msi"; } > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS
 tail -1 SHA256SUMS

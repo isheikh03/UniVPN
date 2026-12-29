@@ -58,6 +58,7 @@ for kind in ${1:-arm64 x64}; do
 
   # The program is the same as on Linux, except for the graphics library. The launcher is the one that Java's own packager uses.
   cp "$linux_app"/*.jar "$contents/app/"
+  "$root/packaging/slim.py" "Mac/$([ "$kind" = arm64 ] && echo aarch64 || echo x86_64)" "$contents/app"
   unzip -qo "$skiko" "libskiko-macos-$kind.dylib" -d "$contents/app"
   unzip -qp "$tools/$kind/jdk.jpackage.jmod" classes/jdk/jpackage/internal/resources/jpackageapplauncher > "$contents/MacOS/UniVPN" 2>/dev/null || [ -s "$contents/MacOS/UniVPN" ]
   cp "$tools/$wireguard/wireguard-go-$kind" "$contents/MacOS/wireguard-go"
@@ -92,7 +93,7 @@ for kind in ${1:-arm64 x64}; do
   [ -s "$contents/_CodeSignature/CodeResources" ] || { echo "The program was not signed." >&2; exit 1; }
 
   zip="UniVPN-$version-mac-$kind.zip"; rm -f "$out/$zip"
-  (cd "$work" && zip -qry -X "$out/$zip" UniVPN.app)
+  (cd "$work" && zip -9qry -X "$out/$zip" UniVPN.app)
   cd "$out"
   { grep -vF "$zip" SHA256SUMS 2>/dev/null || true; sha256sum "$zip"; } > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS
   tail -1 SHA256SUMS

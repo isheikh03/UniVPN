@@ -6,7 +6,11 @@ plugins {
     alias(libs.plugins.compose)
 }
 
+// Leaves unused classes out of the packages, see packaging/slim.sh. It is only used to build and isn't part of UniVPN.
+val slimmer: Configuration by configurations.creating
+
 dependencies {
+    slimmer(libs.proguard)
     implementation(project(":core:application"))
     implementation(project(":infrastructure:persistence"))
     implementation(project(":infrastructure:security"))
@@ -95,16 +99,18 @@ tasks.register<JavaExec>("renderIcon") {
 
 tasks.register("labClasspath") {
     group = "verification"
-    description = "Writes what scripts/vpn-lab/lab.sh needs to run the lab tests outside of Gradle."
+    description = "Writes what scripts/vpn-lab/lab.sh needs to run the lab tests outside of Gradle, and what packaging/slim.sh needs."
     dependsOn(tasks.testClasses)
     val classpath = sourceSets.test.get().runtimeClasspath
     val java = javaToolchains.launcherFor(java.toolchain).map { it.executablePath.asFile.path }
     val target = layout.buildDirectory.dir("lab")
-    inputs.files(classpath)
+    val slimmerPath: FileCollection = slimmer
+    inputs.files(classpath, slimmerPath)
     outputs.dir(target)
     doLast {
         target.get().file("classpath").asFile.writeText(classpath.asPath)
         target.get().file("java").asFile.writeText(java.get())
+        target.get().file("slimmer").asFile.writeText(slimmerPath.asPath)
     }
 }
 

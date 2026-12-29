@@ -4,7 +4,7 @@
 #   test.sh [folder with older packages to upgrade from]
 # ONLY=<text> chooses the distributions with this text in their name.
 set -u
-root=$(cd "$(dirname "$0")/../.." && pwd); new="$root/build/packages"; old=${1:-}
+root=$(cd "$(dirname "$0")/../.." && pwd); new="${UNIVPN_PACKAGES:-$root/build/packages}"; old=${1:-}
 out="$root/build/package-tests"; rm -rf "$out"; mkdir -p "$out"
 screen=univpn-package-screen; failed=0
 trap 'docker rm -f $screen univpn-package-test >/dev/null 2>&1; docker volume rm $screen >/dev/null 2>&1' EXIT
