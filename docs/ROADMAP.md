@@ -19,8 +19,8 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 | Step | Content | Status |
 |---|---|---|
 | 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. SSH tunnels and the installer from GitHub passed on a real Windows. Proxies had no real server there yet |
-| 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | L2TP and SSTP passed every test on a real Windows. IKEv2 connects and reconnects there too. Its message for a wrong password is fixed, but not proven yet |
-| 3 | OpenVPN, WireGuard and Shadowsocks with their official programs | WireGuard and Shadowsocks passed on a real Windows, except for the question for administrator rights, which the test computer never asks. OpenVPN connects there too. Profiles with a certificate and a key, such as those from Sophos firewalls, failed because OpenVPN's service takes only a short text. That is fixed and not proven yet |
+| 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | IKEv2 and L2TP connect on a real Windows. SSTP did in earlier test runs, but not in the last one, where the server didn't answer in time. The cause isn't known yet |
+| 3 | OpenVPN, WireGuard and Shadowsocks with their official programs | WireGuard and Shadowsocks passed on a real Windows, except for the question for administrator rights, which the test computer never asks. OpenVPN connects there in some tests, but in the last run it ran out of time with a profile for all traffic and with one like those from Sophos firewalls. The cause isn't known yet |
 | 4 | The proxy setting of Windows. AnyConnect and Fortinet with an OpenConnect that UniVPN compiles itself | Written, not tested at all |
 | 5 | Kill switch, with the network filters of Windows | Written, not tested at all. It needs a computer to test on that may lose its connection |
 | 6 | IPsec with a group name | Open. No maintained client for Windows is known |

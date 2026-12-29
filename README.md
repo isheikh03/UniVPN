@@ -20,7 +20,7 @@ For 64-bit computers (x86-64). Java is included.
 
 [How to install](docs/INSTALLATION.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
 
-> **Windows is an early version.** SSH tunnels, L2TP, SSTP, WireGuard and Shadowsocks connected on a test computer with Windows, and so did IKEv2 and OpenVPN with small faults that should be fixed now. OpenVPN, WireGuard and Shadowsocks need their [official programs](docs/INSTALLATION.md#what-the-vpn-types-need-on-windows). The kill switch and the proxy setting are new and not tested on Windows. AnyConnect, Fortinet and IPsec with a group name can be saved, but not connected with this installer. The installer isn't signed, so Windows shows a warning.
+> **Windows is an early version.** SSH tunnels, IKEv2, L2TP, WireGuard and Shadowsocks connected on a test computer with Windows. **OpenVPN and SSTP can fail:** OpenVPN connected in some tests and ran out of time in others, and SSTP failed in the last one. OpenVPN, WireGuard and Shadowsocks need their [official programs](docs/INSTALLATION.md#what-the-vpn-types-need-on-windows). The kill switch and the proxy setting are new and not tested on Windows. AnyConnect, Fortinet and IPsec with a group name can be saved, but not connected with this installer. The installer isn't signed, so Windows shows a warning.
 
 > **On Linux, every VPN type that UniVPN offers can connect, except PPTP**, which is insecure and hidden by default. Some types need an extra package from your system; UniVPN says which one.
 
