@@ -29,9 +29,11 @@ jobs:
         shell: pwsh
         run: packaging/windows/ssh-server.ps1
       - name: Test
-        run: ./gradlew.bat check --stacktrace
+        shell: pwsh
+        run: packaging/windows/gradle.ps1 check --continue
       - name: Build the installer
-        run: ./gradlew.bat :app:packageMsi --stacktrace
+        shell: pwsh
+        run: packaging/windows/gradle.ps1 :app:packageMsi
       - name: Install, start and remove UniVPN
         shell: pwsh
         run: packaging/windows/test.ps1
