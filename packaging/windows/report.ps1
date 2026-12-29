@@ -5,13 +5,18 @@ function Note($kind, $title, $text) {
   "::$kind title=$title::" + $text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
 }
 $count = @{ tests = 0; skipped = 0; failed = 0 }
+$real = @(); $left = @()
 Get-ChildItem $root -Recurse -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'test-results' } | ForEach-Object {
   $suite = ([xml](Get-Content $_.FullName -Raw)).testsuite
   $count.tests += [int]$suite.tests; $count.skipped += [int]$suite.skipped; $count.failed += [int]$suite.failures + [int]$suite.errors
   foreach ($case in $suite.testcase) { if ($case.failure) { Note 'error' "$($suite.name)" "$($case.name)`n$($case.failure.'#text')" } }
+  foreach ($case in $suite.testcase) {
+    $name = "$($suite.name -replace '.*\.', ''): $($case.name)"
+    if ($null -ne $case.SelectSingleNode('skipped')) { $left += $name } elseif ($suite.name -match 'Windows|SafetyTest' -or $case.name -match 'real') { $real += "$name ($($case.time) s)" }
+  }
   if ($suite.name -match 'RealWindowsTest') { Note 'notice' 'What Windows answered' "$($suite.'system-out'.'#cdata-section')" }
 }
-Note 'notice' 'Tests' "$($count.tests) tests, $($count.failed) failed, $($count.skipped) skipped"
+Note 'notice' 'Tests' "$($count.tests) tests, $($count.failed) failed, $($count.skipped) skipped`n`nRan against Windows:`n$($real -join "`n")`n`nSkipped:`n$($left -join "`n")"
 $installer = "$root\build\windows-test\result.txt"
 if (Test-Path $installer) { Note 'notice' 'Installer' (Get-Content $installer -Raw) }
 $ssh = "$env:ProgramData\ssh\logs\sshd.log"
