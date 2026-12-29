@@ -3,6 +3,7 @@ package app.univpn.persistence
 import app.univpn.application.ports.DatabaseInfo
 import app.univpn.application.ports.DatabaseMaintenance
 import app.univpn.application.ports.StorageException
+import app.univpn.platform.OwnerOnly
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +25,6 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.nio.file.attribute.PosixFilePermissions
 import java.sql.Connection
 import java.sql.SQLException
 import java.time.Clock
@@ -105,7 +105,7 @@ class Database private constructor(
             val safety = folder.resolve("before-restore-${stamp(clock)}.db")
             try {
                 Files.copy(source, incoming, StandardCopyOption.REPLACE_EXISTING)
-                restrict(incoming)
+                OwnerOnly.file(incoming)
                 snapshot(connection, safety)
                 connection.close()
                 try {
@@ -177,7 +177,7 @@ class Database private constructor(
         private fun connect(file: Path, clock: Clock): Connection {
             val isNew = !Files.exists(file) || Files.size(file) == 0L
             if (isNew && !Files.exists(file)) Files.createFile(file)
-            restrict(file)
+            OwnerOnly.file(file)
             if (!isNew) prepareUpgrade(file, clock)
             Flyway.configure()
                 .dataSource("jdbc:sqlite:$file", null, null)
@@ -246,7 +246,7 @@ class Database private constructor(
             Files.deleteIfExists(partial)
             try {
                 c.run("VACUUM INTO ?", partial.toAbsolutePath().toString())
-                restrict(partial)
+                OwnerOnly.file(partial)
                 Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 Files.deleteIfExists(partial)
@@ -255,12 +255,6 @@ class Database private constructor(
 
         private fun removeSidecars(file: Path) =
             listOf("-wal", "-shm").forEach { Files.deleteIfExists(file.resolveSibling("${file.fileName}$it")) }
-
-        private fun restrict(file: Path) {
-            if ("posix" in file.fileSystem.supportedFileAttributeViews()) {
-                Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"))
-            }
-        }
 
         private fun stamp(clock: Clock): String =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS").withZone(ZoneOffset.UTC).format(clock.instant())

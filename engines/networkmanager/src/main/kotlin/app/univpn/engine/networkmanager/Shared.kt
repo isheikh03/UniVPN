@@ -1,11 +1,6 @@
 package app.univpn.engine.networkmanager
 
-import app.univpn.domain.CredentialPrompt
-import app.univpn.domain.PromptField
-import app.univpn.domain.SecretName
-import app.univpn.domain.SecretValue
 import app.univpn.domain.VpnProfile
-import app.univpn.engine.CredentialSource
 import app.univpn.engine.EngineAvailability
 import app.univpn.engine.EngineFeature
 import app.univpn.platform.CheckStatus
@@ -47,18 +42,6 @@ internal fun vpnSettings(profile: VpnProfile, uuid: String, service: String, dat
     "ipv6" to routing.section(Family.V6, suggested6),
     "user" to ownMark(profile),
 )
-
-/** Stored credentials where they exist and were not refused; the user is asked for the rest. Null when cancelled. */
-internal suspend fun CredentialSource.collect(wanted: List<PromptField>, afterRefusal: String? = null): Map<SecretName, SecretValue>? {
-    // After a refusal only the sign-in is asked again: a shared key is rarely the problem and never typed at sign-in.
-    val refused = rejected
-    val stored = wanted.filterNot { it.oneTime || (refused && it.name != SecretName.PRESHARED_KEY) }.mapNotNull { f -> stored(f.name)?.let { f.name to it } }.toMap()
-    val missing = wanted.filter { it.name !in stored }
-    if (missing.isEmpty()) return stored
-    val typed = ask(CredentialPrompt(missing, afterRefusal.takeIf { refused }, rejected = refused))
-    if (typed == null) stored.values.forEach(SecretValue::close)
-    return typed?.let { stored + it }
-}
 
 /** What every engine offers that hands its routes to NetworkManager. */
 internal val NETWORK_FEATURES = setOf(EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6)

@@ -1,11 +1,12 @@
 package app.univpn.desktop
 
+import app.univpn.platform.OwnerOnly
+import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
-import java.nio.file.attribute.PosixFilePermissions
 import java.util.Properties
 
 data class AppPaths(val data: Path) {
@@ -15,8 +16,7 @@ data class AppPaths(val data: Path) {
     /** Creates the folders so that only the current user can open them. */
     fun prepare(): AppPaths = apply {
         Files.createDirectories(logs)
-        val ownerOnly = PosixFilePermissions.fromString("rwx------")
-        listOf(data, logs).forEach { Files.setPosixFilePermissions(it, ownerOnly) }
+        listOf(data, logs).forEach(OwnerOnly::folder)
     }
 
     companion object {
@@ -25,6 +25,13 @@ data class AppPaths(val data: Path) {
             val base = environment["XDG_DATA_HOME"]?.takeIf { it.startsWith("/") }?.let(Path::of)
                 ?: Path.of(System.getProperty("user.home"), ".local", "share")
             return AppPaths(base.resolve("univpn"))
+        }
+
+        /** `%LOCALAPPDATA%\UniVPN`, which stays on this computer when the user's profile roams. */
+        fun forWindows(environment: Map<String, String> = System.getenv()): AppPaths {
+            val base = environment["LOCALAPPDATA"]?.takeIf { it.isNotBlank() }?.let(Path::of)
+                ?: Path.of(System.getProperty("user.home"), "AppData", "Local")
+            return AppPaths(base.resolve("UniVPN"))
         }
     }
 }
@@ -38,6 +45,11 @@ class InstanceLock private constructor(private val channel: FileChannel) {
             if (lock == null) channel.close()
             return lock?.let { InstanceLock(channel) }
         }
+    }
+
+    /** The SQLite library unpacks itself into the data folder. After a crash, its copy would stay forever. Only the lock's owner may tidy up. */
+    fun removeLeftovers(folder: Path) = Files.newDirectoryStream(folder, "sqlite-*sqlitejdbc.*").use { files ->
+        files.forEach { file -> try { Files.deleteIfExists(file) } catch (_: IOException) { /* Next time. */ } }
     }
 
     fun release() = channel.close()

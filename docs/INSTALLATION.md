@@ -1,6 +1,8 @@
 # Installation
 
-UniVPN needs 64-bit x86 Linux. Java is included.
+UniVPN needs a 64-bit x86 computer. Java is included. The [downloads](https://github.com/isheikh03/UniVPN/releases/latest) have a list of checksums, `SHA256SUMS`.
+
+## Linux
 
 | System | File | Install |
 |---|---|---|
@@ -21,7 +23,19 @@ If the release has a `SHA256SUMS.asc`, check the files first:
 gpg --verify SHA256SUMS.asc && sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-## What the VPN types need
+## Windows
+
+This is an early version. The [README](../README.md#download) says what works.
+
+1. Open `UniVPN-0.13.3.msi`. Windows asks for administrator rights, because UniVPN is installed for all users.
+2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.13.3.msi` in PowerShell must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
+3. Start UniVPN from the Start menu.
+
+A newer version replaces the old one and keeps your profiles. To remove UniVPN, use **Settings > Apps**. Your data stays in `%LOCALAPPDATA%\UniVPN`, and saved passwords in the Windows Credential Manager. To remove those too, choose **Settings > Saved credentials > Remove all** in UniVPN before you uninstall it.
+
+This installer was built on Linux. Installing, starting and removing it were tested with Wine, not yet on a real Windows.
+
+## What the VPN types need on Linux
 
 WireGuard needs nothing else. For the other VPN types, install the package for the ones you use. These are the names on Debian and Ubuntu. Fedora and openSUSE call them `NetworkManager-openvpn` and so on, and may not offer all of them.
 
@@ -54,11 +68,11 @@ A system keyring is needed to save passwords. Standard GNOME and KDE desktops ha
 
 On GNOME, the tray icon needs the AppIndicator extension. Ubuntu includes it; turn it on in the Extensions app if the icon is missing. UniVPN also works without it.
 
-## Upgrade
+## Upgrade on Linux
 
 Install the newer package the same way. Profiles are kept, and the database is copied before it is upgraded.
 
-## Uninstall
+## Uninstall on Linux
 
 ```bash
 sudo apt remove univpn      # or: sudo dnf remove univpn, sudo zypper remove univpn
@@ -74,4 +88,4 @@ Your data stays. To remove it as well:
 
 ## Not available yet
 
-Windows and macOS packages, automatic updates, and packages signed by a published key.
+A signed Windows package, a macOS package, automatic updates, and packages signed by a published key.

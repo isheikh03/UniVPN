@@ -1,5 +1,6 @@
 dependencies {
     api(project(":core:application"))
+    implementation(project(":platforms:windows"))
     implementation(libs.dbus.core)
     implementation(libs.slf4j.api)
     runtimeOnly(libs.dbus.transport)

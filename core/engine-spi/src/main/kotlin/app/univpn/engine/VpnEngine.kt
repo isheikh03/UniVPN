@@ -2,6 +2,7 @@ package app.univpn.engine
 
 import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.CredentialPrompt
+import app.univpn.domain.PromptField
 import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue
 import app.univpn.domain.ServerAddress
@@ -33,6 +34,18 @@ interface CredentialSource {
 
     /** Shows [prompt] and waits. Null when the user cancels. */
     suspend fun ask(prompt: CredentialPrompt): Map<SecretName, SecretValue>?
+}
+
+/** Stored credentials where they exist and were not refused; the user is asked for the rest. Null when cancelled. */
+suspend fun CredentialSource.collect(wanted: List<PromptField>, afterRefusal: String? = null): Map<SecretName, SecretValue>? {
+    // After a refusal only the sign-in is asked again: a shared key is rarely the problem and never typed at sign-in.
+    val refused = rejected
+    val stored = wanted.filterNot { it.oneTime || (refused && it.name != SecretName.PRESHARED_KEY) }.mapNotNull { f -> stored(f.name)?.let { f.name to it } }.toMap()
+    val missing = wanted.filter { it.name !in stored }
+    if (missing.isEmpty()) return stored
+    val typed = ask(CredentialPrompt(missing, afterRefusal.takeIf { refused }, rejected = refused))
+    if (typed == null) stored.values.forEach(SecretValue::close)
+    return typed?.let { stored + it }
 }
 
 enum class EndReason(val retryable: Boolean = false) {

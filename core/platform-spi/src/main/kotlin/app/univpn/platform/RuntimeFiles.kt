@@ -5,7 +5,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.WRITE
-import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * Hands certificates and keys to programs that only accept files. They are written to the user's
@@ -19,16 +18,14 @@ class RuntimeFiles(private val base: Path?) : AutoCloseable {
     fun write(name: String, content: ByteArray): Path {
         val dir = folder ?: create().also { folder = it }
         val file = dir.resolve(name)
-        val mode = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-        Files.newByteChannel(file, setOf(CREATE_NEW, WRITE), mode).use { it.write(java.nio.ByteBuffer.wrap(content)) }
+        Files.newByteChannel(file, setOf(CREATE_NEW, WRITE), *OwnerOnly.newFile).use { it.write(java.nio.ByteBuffer.wrap(content)) }
         return file
     }
 
     private fun create(): Path {
-        val private = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
         val parent = checkNotNull(base) { "No runtime folder" }.resolve(FOLDER)
-        if (!Files.isDirectory(parent)) Files.createDirectory(parent, private)
-        return Files.createTempDirectory(parent, "session", private)
+        if (!Files.isDirectory(parent)) Files.createDirectory(parent, *OwnerOnly.newFolder)
+        return Files.createTempDirectory(parent, "session", *OwnerOnly.newFolder)
     }
 
     override fun close() {

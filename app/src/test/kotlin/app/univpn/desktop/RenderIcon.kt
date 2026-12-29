@@ -11,20 +11,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import app.univpn.desktop.design.UniColors
 import app.univpn.desktop.design.UniIcons
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 
 /** `./gradlew :app:renderIcon` draws the application icon from the same logo the UI uses. */
 fun main(args: Array<String>) {
-    val scene = ImageComposeScene(512, 512) {
-        Box(Modifier.fillMaxSize().padding(24.dp).background(UniColors.Light.accent, RoundedCornerShape(108.dp)), Alignment.Center) {
-            Icon(UniIcons.Logo, null, Modifier.size(372.dp), Color.White)
+    args.forEach { file -> Files.write(Path.of(file), if (file.endsWith(".ico")) ico(listOf(16, 20, 24, 32, 40, 48, 64, 256)) else png(512)) }
+}
+
+private fun png(size: Int): ByteArray {
+    val scene = ImageComposeScene(size, size) {
+        val unit = with(LocalDensity.current) { size.toDp() } / 512
+        // Small icons need every pixel, so they get no margin.
+        val margin = if (size <= 48) 0f else 24f
+        Box(Modifier.fillMaxSize().padding(unit * margin).background(UniColors.Light.accent, RoundedCornerShape(unit * 108)), Alignment.Center) {
+            Icon(UniIcons.Logo, null, Modifier.size(unit * (396 - margin)), Color.White)
         }
     }
-    val png = checkNotNull(scene.render().encodeToData()).bytes
-    scene.close()
-    args.forEach { Files.write(Path.of(it), png) }
+    return checkNotNull(scene.render().encodeToData()).bytes.also { scene.close() }
+}
+
+/** The icon format of Windows: a table, then one PNG for each size. */
+private fun ico(sizes: List<Int>): ByteArray {
+    val images = sizes.map(::png)
+    val table = 6 + 16 * sizes.size
+    val out = ByteBuffer.allocate(table + images.sumOf { it.size }).order(ByteOrder.LITTLE_ENDIAN)
+    out.putShort(0).putShort(1).putShort(sizes.size.toShort())
+    var offset = table
+    sizes.zip(images).forEach { (size, image) ->
+        // 256 is written as 0. Then: no palette, one plane, 32 bits for each pixel.
+        out.put(size.toByte()).put(size.toByte()).putShort(0).putShort(1).putShort(32).putInt(image.size).putInt(offset)
+        offset += image.size
+    }
+    images.forEach(out::put)
+    return out.array()
 }

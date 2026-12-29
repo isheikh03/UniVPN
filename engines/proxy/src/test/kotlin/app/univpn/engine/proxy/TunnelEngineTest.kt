@@ -37,6 +37,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.condition.EnabledOnOs
 
 class TunnelEngineTest {
     @TempDir
@@ -139,6 +141,7 @@ class TunnelEngineTest {
     }
 
     @Test
+    @EnabledOnOs(OS.LINUX)
     fun `shadowsocks needs an installed program, and the older one lacks new encryption`() {
         fun engine() = ShadowsocksEngine(Desktop(), listOf(dir), dir)
         assertIs<EngineAvailability.Missing>(runBlocking { engine().checkAvailability() })
@@ -175,6 +178,6 @@ class TunnelEngineTest {
         val other = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair().public
         assertEquals(HostKeys.Verdict.CHANGED, keys().judge("new.example", 2222, other), "A new kind of key is a change too")
         assertEquals(before, Files.readString(openSsh), "OpenSSH's own list is only read")
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(own)))
+        if (OS.current() == OS.LINUX) assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(own)))
     }
 }

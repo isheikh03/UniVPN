@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,8 +39,7 @@ import app.univpn.desktop.design.UniTheme
 import app.univpn.persistence.Database
 import app.univpn.persistence.SqliteHistoryRepository
 import app.univpn.persistence.SqliteSettingsRepository
-import app.univpn.platform.linux.SessionDesktop
-import app.univpn.platform.linux.XdgAutostart
+import app.univpn.platform.AutostartManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import java.awt.Dimension
 import java.io.IOException
@@ -59,22 +59,28 @@ fun main(arguments: Array<String>) {
     Logging.quiet()
     // Java would remember for 10 seconds that a name can't be found, although a network change can make it work at once.
     Security.setProperty("networkaddress.cache.negative.ttl", "0")
-    if (!System.getProperty("os.name").startsWith("Linux")) {
-        return stop("This version of UniVPN runs on Linux only. Windows and macOS versions are planned.")
-    }
+    val host = HostSystem.detect() ?: return stop("This version of UniVPN runs on Linux and Windows only. A version for macOS is planned.")
     val paths = try {
-        AppPaths.forLinux().prepare()
+        host.paths.prepare()
     } catch (e: IOException) {
         return stop("UniVPN can't write to its data folder: ${e.message}")
     }
     // The SQLite library unpacks itself. The shared /tmp may not allow programs, and belongs to everyone.
     System.setProperty("org.sqlite.tmpdir", "${paths.data}")
-    val lock = InstanceLock.tryAcquire(paths.data) ?: return if (SessionDesktop.openRunning()) Unit else stop("UniVPN is already running. Look for its window in your task switcher.")
+    val lock = InstanceLock.tryAcquire(paths.data) ?: return if (host.openRunning()) Unit else stop("UniVPN is already running. Look for its window in your task switcher.")
     Logging.start(paths.logs)
+    lock.removeLeftovers(paths.data)
     Thread.setDefaultUncaughtExceptionHandler { thread, error -> log.error("Uncaught error on {}", thread.name, error) }
     log.atInfo().addKeyValue("version", AppVersion.name).addKeyValue("java", System.getProperty("java.version")).log("UniVPN started")
 
-    application(exitProcessOnExit = false) { Root(paths, hidden = XdgAutostart.BACKGROUND in arguments) }
+    try {
+        application(exitProcessOnExit = false) { Root(host, paths, hidden = AutostartManager.BACKGROUND in arguments) }
+    } catch (e: Throwable) {
+        // Without a window, UniVPN must not stay behind unseen and keep the next start from working.
+        // An ordinary exit would wait for the window system, which may be what is broken.
+        log.error("UniVPN had to stop", e)
+        Runtime.getRuntime().halt(1)
+    }
 
     log.info("UniVPN closed")
     lock.release()
@@ -98,10 +104,10 @@ private fun open(paths: AppPaths): Startup = try {
 }
 
 @Composable
-private fun ApplicationScope.Root(paths: AppPaths, hidden: Boolean) {
+private fun ApplicationScope.Root(host: HostSystem, paths: AppPaths, hidden: Boolean) {
     var startup by remember { mutableStateOf(open(paths)) }
     when (val current = startup) {
-        is Startup.Ready -> MainWindow(current.database, paths, hidden)
+        is Startup.Ready -> MainWindow(host, current.database, paths, hidden)
         is Startup.Failed -> MessageWindow(
             "${current.message}\n\nYour data is in ${paths.data}. Automatic copies, if any, are in its backups folder. " +
                 "You can start with empty data; the current file is kept and renamed.",
@@ -121,12 +127,12 @@ private fun ApplicationScope.Root(paths: AppPaths, hidden: Boolean) {
 }
 
 @Composable
-private fun ApplicationScope.MainWindow(database: Database, paths: AppPaths, hidden: Boolean) {
+private fun ApplicationScope.MainWindow(host: HostSystem, database: Database, paths: AppPaths, hidden: Boolean) {
     val scope = remember {
         val report = CoroutineExceptionHandler { _, error -> log.error("Unexpected error", error) }
         CoroutineScope(SupervisorJob() + Dispatchers.Main + report)
     }
-    val models = remember { AppModels.create(linuxModule(paths.data), appModule(database, scope)).also { if (hidden) it.background.startHidden() } }
+    val models = remember { AppModels.create(host.module(paths), appModule(database, scope)).also { if (hidden) it.background.startHidden() } }
     DisposableEffect(Unit) {
         onDispose {
             models.shellAccess.close()
@@ -162,7 +168,7 @@ private fun ApplicationScope.MainWindow(database: Database, paths: AppPaths, hid
                 window.requestFocus()
             }
         }
-        App(models, remember { AwtDesktopActions { window } }, paths.logs)
+        CompositionLocalProvider(LocalHost provides host) { App(models, remember { AwtDesktopActions { window } }, paths.logs) }
         val shell by models.shell.state.collectAsState()
         if (state.asking) UniTheme(shell?.dark == true) {
             val connection by models.connections.state.collectAsState()

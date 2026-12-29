@@ -124,7 +124,7 @@ class AppFlowTest {
         assertEquals("sam", saved.username)
         assertEquals("correct horse", app.vault.data.values.single())
         click("View profile")
-        waitFor(hasText("1 in the system keyring"))
+        waitFor(hasText("1 in your system keyring"))
     }
 
     @Test
@@ -230,7 +230,7 @@ class AppFlowTest {
             click("Continue")
             waitFor(hasText("This is required."))
             type("Password", "right")
-            click("Save in my system keyring")
+            click("Save in your system keyring")
             click("Continue")
             waitFor(hasText("Your internet traffic goes through Office."))
             waitFor(hasText("IPv6 traffic isn't protected"))
@@ -347,7 +347,7 @@ class AppFlowTest {
         assertTrue("NetworkManager" in report)
         assertTrue("System VPNs: 1" in report)
         listOf("Head office", "192.0.2", "wlan0").forEach { assertFalse(it in report, it) }
-        assertFalse(dir.toString() in report || System.getProperty("user.name") in report)
+        assertFalse(dir.toString() in report || Regex("\\b${Regex.escape(System.getProperty("user.name"))}\\b") in report)
     }
 
     @Test

@@ -1,0 +1,5 @@
+# The same line ends on every system.
+* text=auto eol=lf
+*.bat -text
+packaging/THIRD-PARTY.txt -text
+packaging/licenses/** -text

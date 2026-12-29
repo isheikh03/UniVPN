@@ -220,7 +220,7 @@ private class SignIn(
     private suspend fun key(): KeyProvider? {
         if (!hasKey) return null
         val text = credentials.stored(SecretName.PRIVATE_KEY)?.consume { String(it) }
-            ?: stop(SessionEnded(EndReason.CONFIGURATION, "The private key of this profile is missing from your keyring. Edit the profile and enter it again."))
+            ?: stop(SessionEnded(EndReason.CONFIGURATION, "The private key of this profile is missing from your saved credentials. Edit the profile and enter it again."))
         var passphrase = credentials.stored(SecretName.KEY_PASSPHRASE)
         try {
             repeat(PASSPHRASE_TRIES) { attempt ->

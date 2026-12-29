@@ -33,6 +33,10 @@ cp ca.crt other.crt /out/; mkdir -p /out/sstp; cp server.crt server.key /out/sst
 cp ca.crt /etc/ipsec.d/cacerts/; cp server.crt /etc/ipsec.d/certs/; cp server.key /etc/ipsec.d/private/
 cat > /etc/strongswan.d/lab.conf <<C
 charon {
+  # Windows names every CA that it trusts, which makes a longer message than the usual limit of 10000.
+  max_packet = 60000
+  # Tests start many connections from one address.
+  dos_protection = no
   i_dont_care_about_security_and_use_aggressive_mode_psk = yes
   filelog {
     lab {
@@ -52,6 +56,9 @@ conn %default
   dpdaction=clear
   dpddelay=30s
 conn ikev2
+  # Windows still asks for the old group modp1024 unless it is told otherwise.
+  ike=aes256-sha256-modp2048,aes256-sha256-modp1024
+  esp=aes256-sha256,aes256-sha1
   keyexchange=ikev2
   leftid=@vpn.lab.test
   leftcert=server.crt
@@ -108,6 +115,7 @@ mtu 1400
 mru 1400
 noccp
 auth
+logfile /var/log/pppd.log
 C
 echo 'sam * "right-Pass1" *' > /etc/ppp/chap-secrets; chmod 600 /etc/ppp/chap-secrets
 xl2tpd -D > /var/log/xl2tpd.log 2>&1 &

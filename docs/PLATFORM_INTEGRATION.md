@@ -78,9 +78,30 @@ The connection is watched every second. NetworkManager can keep calling an OpenV
 
 The tray and notifications were tested on Xfce and against a private message bus, not on GNOME or KDE.
 
-## Windows and macOS
+## Windows
 
-Not implemented. UniVPN shows a message and exits on these systems. Each needs its own adapters for credentials, networking and packaging, built and tested on that system. macOS also needs an Apple Developer account and a native Network Extension.
+In progress. `HostSystem.kt` chooses the parts for each system, and nothing else in the app asks which one it is.
+
+| Part | How |
+|---|---|
+| Calls to Windows | Java's Foreign Function API, without extra libraries. DLLs are loaded from the system folder by their full path |
+| Passwords and keys | Windows Credential Manager. An entry holds 2,560 bytes, so longer keys are split. A key that was only half written is never used |
+| Data | `%LOCALAPPDATA%\UniVPN`, inside the user's profile |
+| Network status | IP Helper and the network hint of Windows, read every 3 seconds |
+| Light or dark | Registry, `AppsUseLightTheme` |
+| Start at sign-in | The `Run` key of the user. If the user turns UniVPN off in Task Manager, that counts |
+| Tray and notifications | Java's own support, which is reliable on Windows |
+| Second start | Leaves a file in `requests` in the data folder. The running copy sees it and shows its window |
+| Trusted certificates | The stores of Windows |
+| Engines | SSH, SOCKS5, HTTP and HTTPS proxies |
+
+Not there yet: every other VPN type, the kill switch and the proxy setting of Windows. Add VPN marks the types that can't connect.
+
+The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows.
+
+## macOS
+
+Not implemented. UniVPN shows a message and exits. It needs its own adapters, an Apple Developer account and a native Network Extension.
 
 ## System proxy
 

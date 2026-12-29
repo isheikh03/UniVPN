@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- The UpgradeCode is how Windows knows that a new version replaces the old one. Never change it. app/build.gradle.kts has the same. -->
+  <Product Id="*" Name="UniVPN" Language="1033" Version="$(var.Version)" Manufacturer="UniVPN" UpgradeCode="8b0f7f0e-7b2c-4b52-9a39-5f0f4a1c6d3e">
+    <Package Description="Simple, secure VPN client" Compressed="yes" InstallScope="perMachine" InstallerVersion="500"/>
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of UniVPN is already installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Icon Id="univpn.ico" SourceFile="univpn.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="univpn.ico"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder"><Directory Id="INSTALLDIR" Name="UniVPN"/></Directory>
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="DesktopFolder"/>
+    </Directory>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="Shortcuts" Guid="5d0c0f43-6d0e-4a56-9d1b-0a8c2b0f7e61" Win64="yes">
+        <RegistryValue Root="HKLM" Key="Software\UniVPN" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
+        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="UniVPN" Target="[INSTALLDIR]UniVPN.exe" WorkingDirectory="INSTALLDIR" Icon="univpn.ico"/>
+        <Shortcut Id="Desktop" Directory="DesktopFolder" Name="UniVPN" Target="[INSTALLDIR]UniVPN.exe" WorkingDirectory="INSTALLDIR" Icon="univpn.ico"/>
+      </Component>
+    </DirectoryRef>
+    <Feature Id="Main" Level="1"><ComponentRef Id="Shortcuts"/><ComponentGroupRef Id="Files"/></Feature>
+  </Product>
+</Wix>

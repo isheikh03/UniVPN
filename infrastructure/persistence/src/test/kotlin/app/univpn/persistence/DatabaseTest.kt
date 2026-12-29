@@ -35,6 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.condition.OS
 
 class DatabaseTest {
     @TempDir
@@ -56,7 +57,7 @@ class DatabaseTest {
         val saved = profile("Office")
         open().let { SqliteProfileRepository(it).save(saved); it.close() }
         assertEquals(saved, SqliteProfileRepository(open()).find(saved.id))
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        if (OS.current() == OS.LINUX) assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
     }
 
     /** What happens on quit: the interface thread closes the database while a query it started is still running. */

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.univpn.desktop.LocalHost
 import app.univpn.desktop.design.Notice
 import app.univpn.desktop.design.NoticeKind
 import app.univpn.desktop.design.Uni
@@ -57,7 +58,7 @@ fun CredentialDialog(
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
                 Checkbox(remember, null)
-                Text("Save in my system keyring", style = Uni.type.small)
+                Text("Save in ${LocalHost.current.vaultName}", style = Uni.type.small)
             }
         }
     }

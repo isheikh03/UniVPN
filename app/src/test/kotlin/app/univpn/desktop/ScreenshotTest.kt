@@ -24,6 +24,9 @@ import app.univpn.desktop.model.DashboardState
 import app.univpn.desktop.model.Destination
 import app.univpn.desktop.model.Guides
 import app.univpn.desktop.screens.DashboardScreen
+import app.univpn.domain.SecretName
+import app.univpn.domain.SecretValue
+import app.univpn.engine.EngineEvent
 import app.univpn.domain.AppSettings
 import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.ConnectionState
@@ -112,6 +115,26 @@ class ScreenshotTest {
                 capture("many-${theme.name.lowercase()}-$name-connected")
                 app.models.connections.disconnect()
                 waitUntil(timeoutMillis = 8_000) { !app.models.connections.state.value.isActive }
+            }
+        }
+    }
+
+    /** For the README, which shows them from docs/images. All names and numbers are made up. */
+    @Test
+    fun `pictures for the README`() {
+        for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
+            val engine = ScriptedEngine(ipv6Bypasses = false, traffic = EngineEvent.Traffic(48_200_000, 6_100_000, true))
+            TestApp(Files.createTempDirectory(dir, "readme"), AppSettings(onboardingCompleted = true, theme = theme, reduceMotion = true), EngineRegistry(listOf(engine))).use { app ->
+                seed(app)
+                runDesktopComposeUiTest(1140, 700) {
+                    setContent { App(app.models, app.desktop, dir) }
+                    waitUntil(timeoutMillis = 8_000) { app.models.dashboard.state.value.profiles.size == SEEDS }
+                    val office = app.models.dashboard.state.value.profiles.first { it.name == "Office" }.id
+                    runBlocking { app.vault.put(office, SecretName.PASSWORD, SecretValue.of("right"), "Office") }
+                    app.models.dashboard.switchTo(office)
+                    waitUntil(timeoutMillis = 8_000) { (app.models.connections.state.value as? ConnectionState.Connected)?.stats?.receivedBytes == 48_200_000L }
+                    capture("readme-${theme.name.lowercase()}")
+                }
             }
         }
     }

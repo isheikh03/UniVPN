@@ -11,8 +11,10 @@ dependencies {
     implementation(project(":infrastructure:persistence"))
     implementation(project(":infrastructure:security"))
     implementation(project(":platforms:linux"))
+    implementation(project(":platforms:windows"))
     implementation(project(":engines:networkmanager"))
     implementation(project(":engines:proxy"))
+    implementation(project(":engines:remoteaccess"))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
@@ -48,19 +50,31 @@ compose.desktop {
         jvmArgs("--enable-native-access=ALL-UNNAMED", "-Xmx384m", "-XX:-CreateCoredumpOnCrash")
 
         nativeDistributions {
-            targetFormats(TargetFormat.Deb)
+            targetFormats(TargetFormat.Deb, TargetFormat.Msi)
             packageName = "UniVPN" // Shown in the application menu.
             packageVersion = appVersion
             description = "Simple, secure VPN client"
             vendor = "UniVPN"
             // java.sql/naming/management: SQLite, Flyway and Logback. security.auth: D-Bus authentication.
             modules("java.sql", "java.naming", "java.management", "jdk.security.auth", "jdk.unsupported")
+            // The certificates that Windows trusts. Only a Java for Windows has this module.
+            if (System.getProperty("os.name").startsWith("Windows")) modules("jdk.crypto.mscapi")
             linux {
                 packageName = "univpn"
                 iconFile = rootProject.file("packaging/linux/univpn.png")
                 shortcut = true
                 menuGroup = "Network"
                 appCategory = "net"
+            }
+            windows {
+                iconFile = rootProject.file("packaging/windows/univpn.ico")
+                // In Program Files. A folder of the user's own would be the one that holds their data.
+                perUserInstall = false
+                menu = true
+                menuGroup = "UniVPN"
+                shortcut = true
+                // How Windows knows that a new version replaces the old one. Never change it.
+                upgradeUuid = "8b0f7f0e-7b2c-4b52-9a39-5f0f4a1c6d3e"
             }
         }
     }
@@ -73,7 +87,7 @@ tasks.register<JavaExec>("renderIcon") {
     mainClass = "app.univpn.desktop.RenderIconKt"
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    args(file("src/main/resources/univpn.png").path, rootProject.file("packaging/linux/univpn.png").path)
+    args(file("src/main/resources/univpn.png").path, rootProject.file("packaging/linux/univpn.png").path, rootProject.file("packaging/windows/univpn.ico").path)
 }
 
 tasks.register("labClasspath") {

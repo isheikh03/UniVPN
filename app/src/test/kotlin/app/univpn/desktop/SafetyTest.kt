@@ -14,6 +14,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.condition.OS
+import java.nio.file.attribute.AclFileAttributeView
+import ch.qos.logback.classic.LoggerContext
+import ch.qos.logback.classic.util.ContextInitializer
 
 class SafetyTest {
     @Test
@@ -34,6 +38,10 @@ class SafetyTest {
         Logging.start(dir)
         LoggerFactory.getLogger("app.univpn.Test").error("password=hunter2", IllegalStateException("token=hunter2"))
         val text = Files.readString(dir.resolve("univpn.log"))
+        // Windows can't delete a file that is still open.
+        val context = LoggerFactory.getILoggerFactory() as LoggerContext
+        context.reset()
+        ContextInitializer(context).autoConfig() // For the tests after this one.
         assertTrue("IllegalStateException" in text)
         assertFalse("hunter2" in text, text)
     }
@@ -57,11 +65,21 @@ class SafetyTest {
 
     @Test
     fun `data folder is private and only one copy can run`(@TempDir dir: Path) {
-        val paths = AppPaths.forLinux(mapOf("XDG_DATA_HOME" to dir.toString())).prepare()
-        assertEquals(dir.resolve("univpn"), paths.data)
-        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(paths.data)))
+        val windows = OS.current() == OS.WINDOWS
+        val paths = (if (windows) AppPaths.forWindows(mapOf("LOCALAPPDATA" to "$dir")) else AppPaths.forLinux(mapOf("XDG_DATA_HOME" to "$dir"))).prepare()
+        assertEquals(dir.resolve(if (windows) "UniVPN" else "univpn"), paths.data)
+        if (windows) {
+            val allowed = Files.getFileAttributeView(paths.data, AclFileAttributeView::class.java).acl.map { it.principal().name }
+            println("The data folder is open to $allowed")
+            assertTrue(allowed.none { name -> listOf("Everyone", "\\Users", "Authenticated Users").any { name.endsWith(it) } }, "$allowed")
+        } else {
+            assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(paths.data)))
+        }
         val first = assertNotNull(InstanceLock.tryAcquire(paths.data))
         assertNull(InstanceLock.tryAcquire(paths.data))
+        val leftover = Files.createFile(paths.data.resolve("sqlite-3.55.0.0-0-libsqlitejdbc.so.lck"))
+        first.removeLeftovers(paths.data)
+        assertTrue(Files.notExists(leftover))
         first.release()
         assertNotNull(InstanceLock.tryAcquire(paths.data)).release()
     }
