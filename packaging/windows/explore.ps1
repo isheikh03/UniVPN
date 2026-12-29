@@ -21,7 +21,7 @@ public static class Ras {
   static void Put(byte[] b, int at, int v) { BitConverter.GetBytes(v).CopyTo(b, at); }
   static void Put(byte[] b, int at, string v) { Encoding.Unicode.GetBytes(v).CopyTo(b, at); }
   static readonly byte[] Custom = Convert.FromHexString("314442431A00000008000000010000000000000000000000");
-  public static string Try(string book, string name, string server, int strategy, string device, int options, int more, bool custom, bool save, string how, IntPtr node, bool keep, int wait) {
+  public static string Try(string book, string name, string server, int strategy, string device, int options, int more, bool custom, bool save, string how, IntPtr node, bool keep, int wait, int hold, string url) {
     var text = new StringBuilder(); var e = new byte[6724]; int r; int had = 6724; Put(e, 0, 6724);
     if (keep) { r = RasGetEntryPropertiesW(book, name, e, ref had, IntPtr.Zero, IntPtr.Zero); if (r != 0) { text.Append("(new entry) "); e = new byte[6724]; } }
     Put(e, 0, 6724); Put(e, 4, options); Put(e, 38, server); Put(e, 324, 12); Put(e, 328, 1); Put(e, 1892, "vpn"); Put(e, 1926, device);
@@ -46,9 +46,17 @@ public static class Ras {
     IntPtr conn = IntPtr.Zero; var time = DateTime.Now;
     r = RasDialW(ext, book, p, 0, step, ref conn);
     if (r != 0) text.Append("dial=" + r + " "); else if (!done.WaitOne(40000)) text.Append("timeout ");
-    text.Append((last == 0 ? "CONNECTED" : "failed") + " after " + (int)(DateTime.Now - time).TotalMilliseconds + " ms, steps "); lock (steps) text.Append(string.Join(" ", steps));
+    text.Append((r == 0 && last == 0 ? "CONNECTED" : "failed") + " after " + (int)(DateTime.Now - time).TotalMilliseconds + " ms"); if (last != 0) lock (steps) text.Append(" steps " + string.Join(" ", steps));
+    if (last == 0 && hold > 0) {
+      var until = DateTime.Now.AddMilliseconds(hold); int good = 0, bad = 0;
+      using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(2) }) while (DateTime.Now < until) { try { http.GetStringAsync(url).Wait(); good++; } catch (Exception) { bad++; } Thread.Sleep(300); }
+      text.Append(" web " + good + "/" + (good + bad));
+    }
+    var hang = DateTime.Now;
     if (conn != IntPtr.Zero) { RasHangUpW(conn); for (int i = 0; i < 200; i++) { var s = new byte[608]; Put(s, 0, 608); if (RasGetConnectStatusW(conn, s) != 0) break; Thread.Sleep(50); } }
-    GC.KeepAlive(step); if (!keep) RasDeleteEntryW(book, name); Thread.Sleep(wait); return text.ToString();
+    text.Append(" down " + (int)(DateTime.Now - hang).TotalMilliseconds);
+    for (int i = 0; i < 100 && Array.Exists(System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces(), n => n.Name == name); i++) Thread.Sleep(50);
+    text.Append(" adapter gone " + (int)(DateTime.Now - hang).TotalMilliseconds); GC.KeepAlive(step); if (!keep) RasDeleteEntryW(book, name); Thread.Sleep(wait); return text.ToString();
   }
 }
 '@
@@ -72,20 +80,21 @@ foreach ($t in @(
     @('as UniVPN', 0x21000, 5, $false, $false, ''), @('custom data', 0x21000, 5, $true, $false, ''), @('saved', 0x21000, 5, $false, $true, ''),
     @('custom data, saved', 0x21000, 5, $true, $true, ''), @('identity', 0x21000, 5, $true, $false, 'identity'), @('saved, identity', 0x21000, 5, $true, $true, 'identity'),
     @('xml', 0x21000, 5, $true, $false, 'xml'), @('xml without custom data', 0x21000, 5, $false, $false, 'xml'), @('no more options, custom data', 0x20000, 0, $true, $false, ''))) {
-  $text += "$($t[0]): " + [Ras]::Try($book, 'try ike', 'vpn.lab.test', 7, $ike, $t[1], $t[2], $t[3], $t[4], $t[5], $node, $false, 0) + "`n"
+  $text += "$($t[0]): " + [Ras]::Try($book, 'try ike', 'vpn.lab.test', 7, $ike, $t[1], $t[2], $t[3], $t[4], $t[5], $node, $false, 0, 3000, "http://10.99.0.1/") + "`n"
 }
 Note 'IKEv2 variants' $text
-Note 'IKEv2 on the server' (Lab "docker exec univpn-lab-vpn grep -vE 'keep alive|\[(KNL|MGR|JOB|LIB|DMN)\]' /var/log/charon.log | tail -n 60 | cut -c1-170")
-foreach ($kind in @(@('L2TP', 3, 'vpn.lab.test', 0x10), @('SSTP', 5, 'sstp.lab.test', 0))) {
+Note 'IKEv2 on the server' (Lab "docker exec univpn-lab-vpn grep -vE 'keep alive|\[(KNL|MGR|JOB|LIB|DMN)\]' /var/log/charon.log | grep -v 'EF(' | grep -v fragment | tail -n 60 | cut -c1-170")
+foreach ($kind in @(@('L2TP', 3, 'vpn.lab.test', 0x10, 'http://10.99.0.1/'), @('SSTP', 5, 'sstp.lab.test', 0, 'http://10.71.2.20/'))) {
   $text = ''
-  foreach ($t in @(@('new entry each time', 0x20001400, 5, $false, 0), @('new entry, 3 s pause', 0x20001400, 5, $false, 3000), @('same entry', 0x20001400, 5, $true, 0), @('new entry, options like rasdial', 0x20001000, 0, $false, 0))) {
-    foreach ($all in $false, $true, $false, $true, $true, $true) {
-      $options = $t[1]; $more = $t[2] -bor $kind[3]
+  foreach ($t in @(@('used 4 s', 4000, 0), @('used 4 s, 3 s pause', 4000, 3000), @('used 12 s', 12000, 0))) {
+    foreach ($try in 1..7) {
+      $all = $try % 2 -eq 0
+      $options = 0x20001400; $more = 5 -bor $kind[3]
       if ($all) { $options = $options -bor 0x10; $more = $more -bor 0x2000 }
-      $text += "$($t[0]) all=$all`: " + [Ras]::Try($book, "try $($kind[0]) $($t[3])", $kind[2], $kind[1], "WAN Miniport ($($kind[0]))", $options, $more, $false, $false, '', [IntPtr]::Zero, $t[3], $t[4]) + "`n"
+      $text += "$($t[0]) all=$all`: " + [Ras]::Try($book, "try $($kind[0])", $kind[2], $kind[1], "WAN Miniport ($($kind[0]))", $options, $more, $false, $false, '', [IntPtr]::Zero, $false, $t[2], $t[1], $kind[4]) + "`n"
     }
   }
-  Note "$($kind[0]) variants" $text
+  Note "$($kind[0]) after use" $text
 }
 Note 'PPP on the server' (Lab "docker exec univpn-lab-vpn tail -n 400 /var/log/pppd.log | grep -vE 'Connect time|Sent |Using interface|Modem' | uniq -c | tail -n 70")
 Note 'SSTP on the server' (Lab "docker exec univpn-lab-sstp sh -c 'find / -name *.log -path *server_log* 2>/dev/null | xargs tail -n 45' | cut -c1-230")
