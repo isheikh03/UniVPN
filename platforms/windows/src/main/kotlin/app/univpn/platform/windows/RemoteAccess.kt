@@ -90,9 +90,15 @@ class WindowsRemoteAccess(private val phonebook: Path) : RemoteAccess {
         }
     }
 
-    override fun remove(name: String) = Arena.ofConfined().use { arena ->
-        val answer = DELETE_ENTRY(arena.wide("$phonebook"), arena.wide(name))
-        if (answer.value !in setOf(0, NO_PHONEBOOK, NO_ENTRY)) throw WindowsException("Removing the connection", answer.value)
+    /** Windows still works on a connection for a moment after it says that it is gone. Another one that starts before that fails with error 720. */
+    override fun remove(name: String): Unit = Arena.ofConfined().use { arena ->
+        val end = System.nanoTime() + PATIENCE
+        while (true) {
+            val code = DELETE_ENTRY(arena.wide("$phonebook"), arena.wide(name)).value
+            if (code == 0 || code == NO_PHONEBOOK || code == NO_ENTRY) return
+            if (code != STILL_CONNECTED || System.nanoTime() > end) throw WindowsException("Removing the connection", code)
+            Thread.sleep(50)
+        }
     }
 
     /** Each entry is removed by Windows, so that it forgets the shared keys too. */
@@ -161,7 +167,7 @@ class WindowsRemoteAccess(private val phonebook: Path) : RemoteAccess {
     override fun hangUp(connection: Long) {
         // An error here means that it is already gone.
         HANG_UP(MemorySegment.ofAddress(connection)).value
-        val end = System.nanoTime() + 10_000_000_000
+        val end = System.nanoTime() + PATIENCE
         while (state(connection) != null && System.nanoTime() < end) Thread.sleep(50)
         dialed.remove(connection)?.let(listeners::remove)
     }
@@ -207,11 +213,13 @@ class WindowsRemoteAccess(private val phonebook: Path) : RemoteAccess {
         private const val TOO_SMALL = 603
         private const val NO_PHONEBOOK = 621
         private const val NO_ENTRY = 623
+        private const val STILL_CONNECTED = 817
+        private const val PATIENCE = 10_000_000_000
 
         /** Fills a RASENTRY. Its layout, like the others here, was measured with a C compiler and Microsoft's header, whose structures are packed to 4 bytes. */
         fun fill(data: MemorySegment, entry: RemoteAccessEntry, presharedKey: Boolean) {
-            // Passwords are never sent themselves, and nothing goes unencrypted.
-            var options = 0x1000 or if (entry.kind == RemoteAccessKind.IKEV2) 0x20000 else 0x400 or 0x20000000
+            // IKEv2 signs in with EAP and the others with MS-CHAPv2: passwords are never sent themselves, and nothing goes unencrypted.
+            var options = 0x1000 or if (entry.kind == RemoteAccessKind.IKEV2) 0x20000 else 0x20000000
             // Others in the VPN can't reach the shared files of this computer, but it can reach theirs.
             var more = 0x1 or 0x4
             if (entry.allTraffic) { options = options or 0x10; more = more or 0x2000 }

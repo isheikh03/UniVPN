@@ -35,6 +35,8 @@ cat > /etc/strongswan.d/lab.conf <<C
 charon {
   # Windows names every CA that it trusts, which makes a longer message than the usual limit of 10000.
   max_packet = 60000
+  # Tests start many connections from one address.
+  dos_protection = no
   i_dont_care_about_security_and_use_aggressive_mode_psk = yes
   filelog {
     lab {

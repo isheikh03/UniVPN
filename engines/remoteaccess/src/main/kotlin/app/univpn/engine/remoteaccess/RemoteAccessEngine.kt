@@ -42,6 +42,7 @@ import org.slf4j.LoggerFactory
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** Connects IKEv2, L2TP and SSTP with the VPN client that is part of Windows. Needs no administrator rights. */
 class RemoteAccessEngine(
@@ -50,6 +51,7 @@ class RemoteAccessEngine(
     private val probe: PlatformProbe,
     private val adapters: () -> List<Adapter>,
     private val pause: Duration = 1.seconds,
+    private val linkWait: Duration = 40.seconds,
 ) : VpnEngine {
     private val log = LoggerFactory.getLogger(javaClass)
     private val kind = KINDS.getValue(protocol)
@@ -151,6 +153,7 @@ class RemoteAccessEngine(
     /** Null when connected. Asks Windows too, in case a message about a step gets lost. */
     private suspend fun FlowCollector<EngineEvent>.dial(connection: Long, steps: Channel<DialStep>): EngineEvent.Ended? {
         var reached = false
+        val start = TimeSource.Monotonic.markNow()
         while (true) {
             val step = withTimeoutOrNull(pause) { steps.receive() } ?: windows.state(connection) ?: DialStep(DialStep.DISCONNECTED, 0)
             if (step.state in DialStep.AUTHENTICATE..DialStep.AUTHENTICATED && !reached) {
@@ -161,6 +164,10 @@ class RemoteAccessEngine(
             if (step.ended) {
                 log.atInfo().addKeyValue("code", step.error).addKeyValue("state", step.state).log("Windows could not connect")
                 return explain(step.error, reached)
+            }
+            // With a wrong shared key the server stays silent, and Windows would try for more than a minute.
+            if (kind == RemoteAccessKind.L2TP && !reached && start.elapsedNow() > linkWait) {
+                return EngineEvent.Ended(EndReason.UNREACHABLE, "The server didn't set up the secure connection. Check the shared key and the server address in this profile.")
             }
         }
     }

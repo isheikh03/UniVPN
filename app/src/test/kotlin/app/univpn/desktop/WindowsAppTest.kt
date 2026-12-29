@@ -7,7 +7,11 @@ import app.univpn.domain.ConnectionState
 import java.io.IOException
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.ParameterizedTest
+import app.univpn.engine.remoteaccess.RemoteAccessEngine
 import app.univpn.platform.windows.Adapters
+import app.univpn.platform.windows.RemoteAccessEntry
+import app.univpn.platform.windows.RemoteAccessKind
+import app.univpn.platform.windows.WindowsRemoteAccess
 import app.univpn.platform.DeviceState
 import app.univpn.domain.ProfileId
 import app.univpn.domain.FieldKeys
@@ -33,6 +37,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
+import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -58,12 +63,13 @@ class WindowsAppTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var models: AppModels
     private lateinit var vault: SecretVault
+    private lateinit var koin: Koin
 
     @BeforeTest
     fun start() {
         val paths = AppPaths.forWindows(mapOf("LOCALAPPDATA" to "$dir")).prepare()
         database = Database.open(paths.database)
-        val koin = koinApplication { modules(appModule(database, scope), WindowsHost.module(paths)) }.koin
+        koin = koinApplication { modules(appModule(database, scope), WindowsHost.module(paths)) }.koin
         models = AppModels(koin)
         vault = koin.get()
         assertIs<NetworkStatus.Available>(runBlocking { koin.get<NetworkMonitor>().status().first() })
@@ -167,6 +173,13 @@ class WindowsAppTest {
                 disconnect()
                 assertEquals(before, system(), "Windows must look like before")
             }
+            // Switching off and on again quickly.
+            repeat(6) {
+                assertTrue(models.connections.connect(ids[it % 2]))
+                await<ConnectionState.Connected>()
+                disconnect()
+            }
+            assertEquals(before, system())
             // A wrong password is asked again, and the right one then works.
             val id = save(protocol, server, shared + (SecretName.PASSWORD to "wrong-Pass1")).also(ids::add)
             assertTrue(models.connections.connect(id))
@@ -184,6 +197,29 @@ class WindowsAppTest {
             println("$protocol, wrong server: ${await<ConnectionState.Failed>().reason}")
         } finally {
             runBlocking { ids.forEach { vault.deleteAll(it) } }
+        }
+    }
+
+    /** As if UniVPN crashed: Windows keeps the connection, and the next start must end it. */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "UNIVPN_LAB", matches = "windows")
+    fun `ends a connection that a crash left behind`() {
+        val before = system()
+        val book = AppPaths.forWindows(mapOf("LOCALAPPDATA" to "$dir")).data.resolve("connections.pbk")
+        val windows = WindowsRemoteAccess(book)
+        windows.save(RemoteAccessEntry("UniVPN crashed", RemoteAccessKind.SSTP, "sstp.lab.test", true), null)
+        val connection = windows.dial("UniVPN crashed", "sam", "right-Pass1".toCharArray()) {}
+        try {
+            val step = generateSequence { Thread.sleep(200); windows.state(connection) }.take(150).firstOrNull { it.ended || it.connected }
+            assertTrue(step?.connected == true, "$step")
+            assertEquals(listOf(connection), WindowsRemoteAccess(book).open())
+            runBlocking { RemoteAccessEngine.all(WindowsRemoteAccess(book), koin.get(), Adapters::read).forEach { it.cleanUp() } }
+            assertNull(windows.state(connection))
+            assertEquals(emptyList(), windows.open())
+            assertTrue(Files.notExists(book))
+            assertEquals(before, system())
+        } finally {
+            windows.hangUp(connection)
         }
     }
 

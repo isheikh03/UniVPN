@@ -76,7 +76,7 @@ class RemoteAccessEngineTest {
     }
 
     private fun engine(windows: RemoteAccess, protocol: VpnProtocol = VpnProtocol.SSTP) = RemoteAccessEngine(
-        protocol, windows, probe, { listOf(Adapter(NetworkDevice(NAME, DeviceKind.TUNNEL, DeviceState.CONNECTED, listOf("10.8.0.2/32")), listOf("10.8.0.1"), null, 1)) }, 5.milliseconds,
+        protocol, windows, probe, { listOf(Adapter(NetworkDevice(NAME, DeviceKind.TUNNEL, DeviceState.CONNECTED, listOf("10.8.0.2/32")), listOf("10.8.0.1"), null, 1)) }, 5.milliseconds, 50.milliseconds,
     )
 
     private fun profile(protocol: VpnProtocol = VpnProtocol.SSTP, port: Int? = 443, vararg options: Pair<String, String>, secrets: Set<SecretName> = emptySet()) = VpnProfile(
@@ -113,6 +113,14 @@ class RemoteAccessEngineTest {
         val refused = FakeWindows().apply { refuse = 868 }
         assertEquals(EndReason.UNREACHABLE, (ended(refused).last() as EngineEvent.Ended).reason)
         assertEquals("remove $NAME", refused.calls.last())
+    }
+
+    @Test
+    fun `a wrong shared key doesn't leave the user waiting`() {
+        val windows = FakeWindows(up[0])
+        val events = runBlocking { engine(windows, VpnProtocol.L2TP).connect(profile(VpnProtocol.L2TP, null), Answers(password)).toList() }
+        assertTrue("shared key" in assertIs<EngineEvent.Ended>(events.last()).message)
+        assertEquals(listOf("hang up 7", "remove $NAME"), windows.calls.takeLast(2))
     }
 
     @Test

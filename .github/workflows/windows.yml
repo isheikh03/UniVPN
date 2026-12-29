@@ -4,7 +4,6 @@ name: Windows
 on:
   push:
     branches: [windows, main]
-    paths-ignore: [packaging/windows/explore.ps1, .github/workflows/explore.yml]
   workflow_dispatch:
 
 permissions:
