@@ -1,6 +1,6 @@
 # UniVPN
 
-A desktop VPN client for Linux, with an early version for Windows and a first one for macOS that you have to build yourself. Version 0.14.1 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
+A desktop VPN client for Linux, with an early version for Windows and a first one for macOS that you have to build yourself. Version 0.15.0 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
@@ -13,10 +13,10 @@ For 64-bit computers (x86-64). Java is included.
 
 | System | Download |
 |---|---|
-| Debian, Ubuntu | [univpn_0.14.1_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.14.1_amd64.deb) |
-| Fedora, Red Hat family, openSUSE | [univpn-0.14.1-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.14.1-1.x86_64.rpm) |
-| Other Linux systems | [UniVPN-0.14.1-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.14.1-x86_64.AppImage) |
-| Windows (early version) | [UniVPN-0.14.1.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.14.1.msi) |
+| Debian, Ubuntu | [univpn_0.15.0_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.15.0_amd64.deb) |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.0-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.15.0-1.x86_64.rpm) |
+| Other Linux systems | [UniVPN-0.15.0-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.0-x86_64.AppImage) |
+| Windows (early version) | [UniVPN-0.15.0.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.0.msi) |
 
 [How to install](docs/INSTALLATION.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
 
@@ -30,7 +30,7 @@ For 64-bit computers (x86-64). Java is included.
 |---|---|
 | Profiles: create, edit, duplicate, delete, group, search, favorite, default | Works |
 | Import of `.ovpn` and WireGuard `.conf` files | Works |
-| Moving all or selected profiles to another computer with one file, with passwords and keys if you want. The file is then encrypted with a password you choose | Works, tested between two copies of UniVPN on Linux. Not yet tried between different systems |
+| Moving all or selected profiles to another computer with one file, with passwords and keys if you want. The file is then encrypted with a password you choose | Works. Tested on Linux and on Windows, but not yet from one to the other |
 | Credentials in the system keyring (Secret Service) | Works |
 | Dashboard list of all profiles with search, favorites and groups; connecting or switching with one click | Works |
 | User Guideline: step-by-step setup for Sophos, FortiClient, Cisco, AWS, pfSense, routers, Windows Server, Synology, VPN services and every VPN type | Works. The examples are checked against the real forms |
