@@ -13,10 +13,14 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.io.TempDir
 import java.lang.foreign.Arena
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout
+import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -178,5 +182,38 @@ class RealWindowsTest {
         assertIs<NetworkStatus.Available>(WindowsNetworkMonitor().status().first())
         probe.waysOut().ipv4?.let { way -> assertTrue(adapters.any { it.device.name == way }) }
         assertEquals(CheckStatus.OK, probe.checks().single().status)
+    }
+}
+
+/** Against the VPN client of Windows, with a list of its own in a temporary folder. No server is needed for this. */
+@EnabledOnOs(OS.WINDOWS)
+class RealWindowsRemoteAccessTest {
+    @TempDir
+    lateinit var dir: Path
+
+    @Test
+    fun `Windows accepts every kind of entry, dials it and forgets it`() {
+        val windows = WindowsRemoteAccess(dir.resolve("connections.pbk"))
+        assertEquals(emptyList(), windows.open())
+        windows.clear()
+        for (kind in RemoteAccessKind.entries) {
+            val name = "UniVPN test ü ${kind.name}"
+            windows.save(RemoteAccessEntry(name, kind, "127.0.0.1", true, listOf("192.0.2.53", "192.0.2.54")), "shared".toCharArray().takeIf { kind == RemoteAccessKind.L2TP })
+            println(Files.readString(dir.resolve("connections.pbk")).lines().filter { line -> listOf("[", "VpnStrategy", "IpDnsAddress", "IpDns2Address", "PhoneNumber=1", "IpPrioritizeRemote", "DataEncryption", "Auth", "CustomAuthKey", "PreferredDevice", "Device=").any { line.startsWith(it) } })
+            val steps = LinkedBlockingQueue<DialStep>()
+            // Nothing listens there, so this must fail, and say so.
+            val connection = try { windows.dial(name, "sam", "wrong".toCharArray(), steps::add) } catch (e: WindowsException) { println("$kind: ${e.code}"); null }
+            if (connection != null) {
+                assertTrue(connection in windows.open())
+                val last = generateSequence { steps.poll(60, TimeUnit.SECONDS) }.first { it.ended || it.connected }
+                println("$kind ended with ${last.error}: ${windows.message(last.error)}")
+                assertTrue(last.error != 0)
+                windows.hangUp(connection)
+                assertNull(windows.state(connection))
+            }
+        }
+        assertEquals(emptyList(), windows.open())
+        windows.clear()
+        assertTrue(Files.notExists(dir.resolve("connections.pbk")))
     }
 }

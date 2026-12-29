@@ -16,7 +16,7 @@ import java.net.InetAddress
 data class Adapter(val device: NetworkDevice, val dns: List<String>, val domain: String?, val metric: Long)
 
 /** Reads the network adapters. Changes nothing and needs no rights. */
-internal object Adapters {
+object Adapters {
     private const val MORE_DATA = 111
     private const val NO_DATA = 232
     private const val WITH_GATEWAYS = 0x80
@@ -58,7 +58,7 @@ internal object Adapters {
     }
 
     /** Walks the list of IP_ADAPTER_ADDRESSES structures, for 64-bit Windows. */
-    fun parse(first: MemorySegment): List<Adapter> = chain(first, 448).filter { it.int(100) != LOOPBACK }.map { adapter ->
+    internal fun parse(first: MemorySegment): List<Adapter> = chain(first, 448).filter { it.int(100) != LOOPBACK }.map { adapter ->
         val up = adapter.int(104) == 1
         val name = adapter.pointer(72).wideText().orEmpty()
         val description = adapter.pointer(64).wideText().orEmpty()
@@ -94,7 +94,7 @@ internal object Adapters {
     private const val LOOPBACK = 24
 
     /** Tunnels of VPN programs call themselves all kinds of things, so their description decides too. */
-    fun kind(type: Int, description: String): DeviceKind = when {
+    internal fun kind(type: Int, description: String): DeviceKind = when {
         type in setOf(23, 131) || TUNNELS.any { it in description.lowercase() } -> DeviceKind.TUNNEL
         VIRTUAL.any { it in description.lowercase() } -> DeviceKind.VIRTUAL
         type == 6 -> DeviceKind.ETHERNET

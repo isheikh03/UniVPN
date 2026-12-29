@@ -28,6 +28,9 @@ jobs:
       - name: Start an SSH server for the tests
         shell: pwsh
         run: packaging/windows/ssh-server.ps1
+      - name: Start VPN servers for the tests
+        shell: pwsh
+        run: packaging/windows/vpn-lab.ps1
       - name: Test
         shell: pwsh
         run: packaging/windows/gradle.ps1 check --continue

@@ -26,9 +26,12 @@ import app.univpn.platform.linux.NetworkManagerMonitor
 import app.univpn.platform.linux.PortalThemeSource
 import app.univpn.platform.linux.SessionDesktop
 import app.univpn.platform.linux.XdgAutostart
+import app.univpn.engine.remoteaccess.RemoteAccessEngine
+import app.univpn.platform.windows.Adapters
 import app.univpn.platform.windows.WindowsAutostart
 import app.univpn.platform.windows.WindowsNetworkMonitor
 import app.univpn.platform.windows.WindowsPlatformProbe
+import app.univpn.platform.windows.WindowsRemoteAccess
 import app.univpn.platform.windows.WindowsThemeSource
 import app.univpn.security.CredentialManagerVault
 import app.univpn.security.SecretServiceVault
@@ -99,7 +102,7 @@ object LinuxHost : HostSystem {
     }
 }
 
-/** SSH tunnels and proxies need nothing from Windows itself. The other VPN types have no engine for Windows yet. */
+/** Windows has a VPN client of its own for some types, and SSH and proxies need nothing from it. The others have no engine for Windows yet. */
 object WindowsHost : HostSystem {
     override val paths get() = AppPaths.forWindows()
     override val vaultName = "Windows Credential Manager"
@@ -114,7 +117,12 @@ object WindowsHost : HostSystem {
         single<NetworkMonitor> { WindowsNetworkMonitor() }
         single<DesktopShell> { AwtShell(data) }
         single<SystemProxy> { ManualProxy }
-        single { EngineRegistry(listOf(SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()))) }
+        single {
+            EngineRegistry(
+                RemoteAccessEngine.all(WindowsRemoteAccess(data.resolve("connections.pbk")), get(), Adapters::read) +
+                    listOf(SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get())),
+            )
+        }
         single<KillSwitch> { NoKillSwitch }
         single<AutostartManager> { WindowsAutostart(HostSystem.launcher()?.let(Path::of)) }
     }

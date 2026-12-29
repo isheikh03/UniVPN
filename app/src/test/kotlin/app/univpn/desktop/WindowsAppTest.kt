@@ -4,6 +4,12 @@ import app.univpn.application.Outcome
 import app.univpn.application.ProfileService
 import app.univpn.application.ports.SecretVault
 import app.univpn.domain.ConnectionState
+import java.io.IOException
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.ParameterizedTest
+import app.univpn.platform.windows.Adapters
+import app.univpn.platform.DeviceState
+import app.univpn.domain.ProfileId
 import app.univpn.domain.FieldKeys
 import app.univpn.domain.ProfileDraft
 import app.univpn.domain.ProtocolForm
@@ -72,7 +78,7 @@ class WindowsAppTest {
     }
 
     private inline fun <reified T : ConnectionState> await(): T = runBlocking {
-        withTimeout(40.seconds) { models.connections.state.first { it is T || (T::class != ConnectionState.Failed::class && it is ConnectionState.Failed) } }
+        withTimeout(90.seconds) { models.connections.state.first { it is T || (T::class != ConnectionState.Failed::class && it is ConnectionState.Failed) } }
     }.let { assertIs<T>(it) }
 
     /**
@@ -116,11 +122,74 @@ class WindowsAppTest {
         assertNull(runBlocking { vault.get(id, SecretName.PRIVATE_KEY) })
     }
 
+    private fun save(protocol: VpnProtocol, values: Map<String, String>, secrets: Map<SecretName, String>) = runBlocking {
+        val service = ProfileService(SqliteProfileRepository(database), SqliteGroupRepository(database), vault)
+        val defaults = ProtocolForm.fields(protocol).mapNotNull { f -> f.default?.let { f.key to it } }.toMap()
+        assertIs<Outcome.Ok<VpnProfile>>(service.create(ProfileDraft("Lab ${protocol.displayName.replace('/', ' ')} ${values.size}", protocol, null, defaults + values, secrets.mapValues { SecretValue.of(it.value) }))).value.id
+    }
+
+    private fun disconnect() = runBlocking {
+        models.connections.disconnect()
+        withTimeout(30.seconds) { models.connections.state.first { it == ConnectionState.Disconnected } }
+    }
+
+    /** Adapters, addresses and gateways, to compare before and after. */
+    private fun system() = Adapters.read().filter { it.device.state == DeviceState.CONNECTED }.map { "${it.device.name} ${it.device.addresses.filter { a -> "." in a }} ${it.device.gateways} ${it.dns}" }.sorted()
+    private fun visit(address: String) = try {
+        (URI(address).toURL().openConnection(Proxy.NO_PROXY).apply { connectTimeout = 8_000; readTimeout = 8_000 }).getInputStream().use { String(it.readAllBytes()) }
+    } catch (e: IOException) { "$e" }
+
+    /** The servers of scripts/vpn-lab, in the Linux that Windows brings along. See packaging/windows/vpn-lab.ps1. */
+    @ParameterizedTest
+    @EnumSource(VpnProtocol::class, names = ["IKEV2", "L2TP", "SSTP"])
+    @EnabledIfEnvironmentVariable(named = "UNIVPN_LAB", matches = "windows")
+    fun `connects a real vpn with the client of Windows`(protocol: VpnProtocol) {
+        val sstp = protocol == VpnProtocol.SSTP
+        val server = mapOf(FieldKeys.HOST to if (sstp) "sstp.lab.test" else "vpn.lab.test", FieldKeys.USERNAME to "sam")
+        val shared = if (protocol == VpnProtocol.L2TP) mapOf(SecretName.PRESHARED_KEY to "lab shared key") else emptyMap()
+        val inside = when (protocol) { VpnProtocol.IKEV2 -> "10.99.1."; VpnProtocol.L2TP -> "10.99.3."; else -> "10.99.4." }
+        val before = system()
+        val ids = mutableListOf<ProfileId>()
+        try {
+            for (routing in listOf(FieldKeys.ROUTE_VPN_ONLY, FieldKeys.ROUTE_ALL)) {
+                val id = save(protocol, server + (FieldKeys.ROUTING to routing), shared + (SecretName.PASSWORD to "right-Pass1")).also(ids::add)
+                assertTrue(models.connections.connect(id))
+                val tunnel = await<ConnectionState.Connected>().tunnel
+                println("$protocol, $routing: $tunnel")
+                assertTrue(tunnel.addresses.any { it.startsWith(inside) }, "$tunnel")
+                assertEquals(routing == FieldKeys.ROUTE_ALL, tunnel.carriesInternet)
+                val seen = visit(if (sstp) "http://10.72.0.20/" else "http://10.99.0.1/")
+                assertTrue(seen.startsWith(if (sstp) "10.72.0.11" else inside), "The website saw $seen")
+                val stats = runBlocking { withTimeout(20.seconds) { models.connections.state.first { ((it as? ConnectionState.Connected)?.stats?.receivedBytes ?: 0) > 0 } } }
+                println("Traffic: ${(stats as ConnectionState.Connected).stats}")
+                disconnect()
+                assertEquals(before, system(), "Windows must look like before")
+            }
+            // A wrong password is asked again, and the right one then works.
+            val id = save(protocol, server, shared + (SecretName.PASSWORD to "wrong-Pass1")).also(ids::add)
+            assertTrue(models.connections.connect(id))
+            val prompt = await<ConnectionState.NeedsInput>().prompt
+            assertTrue(prompt.rejected)
+            models.connections.answer(mapOf(SecretName.PASSWORD to SecretValue.of("right-Pass1")), false)
+            await<ConnectionState.Connected>()
+            disconnect()
+            assertEquals(before, system())
+            // A server whose certificate has another name never gets the password. L2TP has no certificate, only the shared key.
+            val other = if (protocol == VpnProtocol.L2TP) save(protocol, server, mapOf(SecretName.PASSWORD to "right-Pass1", SecretName.PRESHARED_KEY to "wrong key"))
+            else save(protocol, server + (FieldKeys.HOST to if (sstp) "other-sstp.lab.test" else "other.lab.test"), mapOf(SecretName.PASSWORD to "right-Pass1"))
+            ids += other
+            assertTrue(models.connections.connect(other))
+            println("$protocol, wrong server: ${await<ConnectionState.Failed>().reason}")
+        } finally {
+            runBlocking { ids.forEach { vault.deleteAll(it) } }
+        }
+    }
+
     @Test
     fun `vpn types without an engine say so`() {
         val service = ProfileService(SqliteProfileRepository(database), SqliteGroupRepository(database), vault)
-        val values = ProtocolForm.fields(VpnProtocol.SSTP).mapNotNull { f -> f.default?.let { f.key to it } }.toMap() + mapOf(FieldKeys.HOST to "vpn.example.com", FieldKeys.USERNAME to "sam")
-        val id = runBlocking { assertIs<Outcome.Ok<VpnProfile>>(service.create(ProfileDraft("Later", VpnProtocol.SSTP, null, values, emptyMap()))).value.id }
+        val values = ProtocolForm.fields(VpnProtocol.ANYCONNECT).mapNotNull { f -> f.default?.let { f.key to it } }.toMap() + mapOf(FieldKeys.HOST to "vpn.example.com", FieldKeys.USERNAME to "sam")
+        val id = runBlocking { assertIs<Outcome.Ok<VpnProfile>>(service.create(ProfileDraft("Later", VpnProtocol.ANYCONNECT, null, values, emptyMap()))).value.id }
         assertTrue(!models.connections.connect(id) || await<ConnectionState.Failed>().reason.also(::println).isNotEmpty())
     }
 }

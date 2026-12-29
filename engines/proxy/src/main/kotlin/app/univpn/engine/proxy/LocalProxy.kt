@@ -167,7 +167,8 @@ internal class LocalProxy(port: Int) : AutoCloseable {
     override fun close() {
         closed = true
         server.close()
-        open.toList().forEach { quietly { it.close() } }
+        // Not through a copy: making one fails when a connection ends at that moment.
+        for (connection in open) quietly { connection.close() }
     }
 
     companion object {

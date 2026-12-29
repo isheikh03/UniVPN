@@ -17,6 +17,7 @@ import app.univpn.engine.EngineEvent
 import app.univpn.engine.EngineFeature
 import app.univpn.engine.Guard
 import app.univpn.engine.VpnEngine
+import app.univpn.engine.collect
 import app.univpn.platform.PlatformProbe
 import app.univpn.platform.RuntimeFiles
 import kotlinx.coroutines.Dispatchers

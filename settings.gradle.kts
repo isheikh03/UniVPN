@@ -32,5 +32,6 @@ include(
     ":platforms:windows",
     ":engines:networkmanager",
     ":engines:proxy",
+    ":engines:remoteaccess",
     ":app",
 )

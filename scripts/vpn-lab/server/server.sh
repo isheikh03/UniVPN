@@ -52,6 +52,9 @@ conn %default
   dpdaction=clear
   dpddelay=30s
 conn ikev2
+  # Windows still asks for the old group modp1024 unless it is told otherwise.
+  ike=aes256-sha256-modp2048,aes256-sha256-modp1024
+  esp=aes256-sha256,aes256-sha1
   keyexchange=ikev2
   leftid=@vpn.lab.test
   leftcert=server.crt
