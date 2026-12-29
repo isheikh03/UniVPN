@@ -53,9 +53,9 @@ This installer was built on Linux. Installing, starting and removing it were tes
 
 ## macOS
 
-This is a first version. It was tried only on a test Mac with macOS 15, and there is no download yet. `packaging/macos/build.sh` builds it, into `build/macos`. It needs macOS 12 or newer.
+This is a first version. Earlier versions of it were tried only on a test Mac with Apple's processor and macOS 15, never on an Intel Mac. It needs macOS 12 or newer.
 
-1. Choose the file for your Mac: `arm64` for Apple's own processors (M1 and newer), `x64` for Intel. **Apple menu > About This Mac** tells you which one you have.
+1. [Download](../README.md#download) the file for your Mac: `UniVPN-0.15.0-mac-arm64.zip` for Apple's own processors (M1 and newer), `UniVPN-0.15.0-mac-x64.zip` for Intel. **Apple menu > About This Mac** tells you which one you have.
 2. Open the `.zip`, move `UniVPN.app` to your **Applications** folder and open it there.
 3. macOS says that it can't check UniVPN, because it isn't signed with an Apple account. Open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
 
@@ -66,6 +66,8 @@ For the first WireGuard or OpenVPN connection after each start of UniVPN, macOS 
 UniVPN can't change the proxy setting of macOS yet. Set up your programs by hand, or enter the address in **System Settings > Network**, your connection, **Details > Proxies**. Remove it there when you disconnect.
 
 After an update, macOS can ask whether UniVPN may use its saved passwords. Choose **Always Allow**.
+
+To update, quit UniVPN and replace `UniVPN.app` in Applications with the new one. Your profiles stay.
 
 To remove UniVPN, turn off "Start UniVPN when I sign in", choose **Settings > Saved credentials > Remove all**, quit it and move it to the Trash. Your data is in `~/Library/Application Support/UniVPN`.
 
@@ -122,4 +124,4 @@ Your data stays. To remove it as well:
 
 ## Not available yet
 
-A signed Windows package, a macOS download, automatic updates, and packages signed by a published key.
+Signed packages for Windows and macOS, automatic updates, and packages signed by a published key.

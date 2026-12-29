@@ -167,7 +167,7 @@ It runs as a separate, unchanged program, and all licence texts are in `openconn
 
 ## macOS
 
-**Written from the published source code of macOS, OpenVPN and WireGuard, and not yet run on a Mac.** SSH, proxies and Shadowsocks work as described above.
+WireGuard and OpenVPN connected to real servers on a test Mac with Apple's processor and macOS 15. SSH, proxies and Shadowsocks work as described above.
 
 | Type | Engine | Needs |
 |---|---|---|

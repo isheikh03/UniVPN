@@ -127,7 +127,7 @@ The installer puts UniVPN in Program Files, so only administrators can change it
 
 ## macOS
 
-A first version. **Nothing of it has run on a Mac yet.** The names and values below come from Apple's published headers and source code.
+A first version, tested only on GitHub's Macs, with Apple's processor and macOS 15. The names and values below come from Apple's published headers and source code.
 
 | Part | How |
 |---|---|
@@ -167,7 +167,7 @@ What a VPN changes, and how it goes away:
 
 IPv6 that a VPN doesn't carry is sent into the tunnel as well, where it ends.
 
-`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` builds and tests all of it on GitHub's Macs. `packaging/macos/vpn-lab.sh` connects real WireGuard and OpenVPN servers there. Neither has a result yet.
+`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` builds and tests all of it on GitHub's Macs. `packaging/macos/vpn-lab.sh` connects real WireGuard and OpenVPN servers there.
 
 ## System proxy
 
