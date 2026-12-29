@@ -173,7 +173,7 @@ class RemoteAccessEngine(
             if (step.connected) return null
             if (step.ended) {
                 log.atInfo().addKeyValue("code", step.error).addKeyValue("state", step.state).log("Windows could not connect")
-                return if (guard != null && step.error in NAME_NOT_FOUND) NO_NAMES else explain(step.error, reached)
+                return if (guard != null && plain(step.error) in NAME_NOT_FOUND) NO_NAMES else explain(step.error, reached)
             }
             // With a wrong shared key the server stays silent, and Windows would try for more than a minute.
             if (kind == RemoteAccessKind.L2TP && !reached && start.elapsedNow() > linkWait) {
@@ -218,7 +218,7 @@ class RemoteAccessEngine(
     /** Error numbers: https://learn.microsoft.com/windows/win32/rras/routing-and-remote-access-error-codes, and those of Windows itself. */
     internal fun explain(error: Int, reached: Boolean): EngineEvent.Ended {
         val sstp = kind == RemoteAccessKind.SSTP
-        return when (error) {
+        return when (plain(error)) {
             691 -> EngineEvent.Ended(EndReason.AUTHENTICATION, "The server didn't accept your sign-in details.", canAskAgain = true)
             // For IKEv2, Windows answers a wrong password with "internal authentication error".
             645 if kind == RemoteAccessKind.IKEV2 -> EngineEvent.Ended(EndReason.AUTHENTICATION, "Windows couldn't sign you in. Check your username and password.", canAskAgain = true)
@@ -302,7 +302,7 @@ class RemoteAccessEngine(
         private const val REFUSED = 10061
         private const val HOST_NOT_FOUND = 11001
         private const val NO_SUCH_HOST = 0x80072EE7.toInt()
-        private const val RESET = 0x80072746.toInt()
+        private const val RESET = 10054
         private const val NOT_SSTP = 0x8007000D.toInt()
         private const val UNTRUSTED_ROOT = 0x800B0109.toInt()
         private const val WRONG_NAME = 0x800B010F.toInt()
@@ -331,6 +331,9 @@ class RemoteAccessEngine(
 
         /** Windows shows it as the name of the network adapter, and doesn't allow every letter. */
         internal fun entryName(profile: String): String = "UniVPN " + profile.map { if (it.isISOControl() || it in "|<>?*\\/:\";") ' ' else it }.joinToString("").trim().take(60)
+
+        /** SSTP wraps the network errors of Windows into longer numbers: 0x8007274C is 10060. */
+        private fun plain(error: Int): Int = if (error ushr 16 == 0x8007 && error and 0xffff in 10_000..11_999) error and 0xffff else error
 
         /** Small numbers are written as usual, and the others the way people search for them. */
         private fun code(error: Int) = if (error in 0..99_999) "$error" else "0x%08X".format(error)

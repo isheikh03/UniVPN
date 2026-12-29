@@ -123,7 +123,7 @@ class RemoteAccessEngineTest {
 
     @Test
     fun `is never shown as connected when Windows doesn't say so`() {
-        for ((error, reason) in mapOf(691 to EndReason.AUTHENTICATION, 809 to EndReason.UNREACHABLE, 0x800B0109.toInt() to EndReason.CONFIGURATION, 868 to EndReason.UNREACHABLE, 649 to EndReason.PERMISSION, 777 to EndReason.SYSTEM)) {
+        for ((error, reason) in mapOf(691 to EndReason.AUTHENTICATION, 809 to EndReason.UNREACHABLE, 0x800B0109.toInt() to EndReason.CONFIGURATION, 868 to EndReason.UNREACHABLE, 0x8007274C.toInt() to EndReason.UNREACHABLE, 0x80072746.toInt() to EndReason.CONFIGURATION, 649 to EndReason.PERMISSION, 777 to EndReason.SYSTEM)) {
             val windows = FakeWindows(up[0], up[1], DialStep(DialStep.AUTHENTICATE, error))
             val events = ended(windows)
             assertTrue(events.none { it is EngineEvent.Connected })
