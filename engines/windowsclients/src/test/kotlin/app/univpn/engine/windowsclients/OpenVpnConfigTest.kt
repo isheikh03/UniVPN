@@ -21,7 +21,7 @@ internal fun openVpnProfile(config: String, vararg options: Pair<String, String>
 
 class OpenVpnConfigTest {
     private val sophos = "client\ndev tun\nremote vpn.example.com 8443 tcp\ncipher AES-128-CBC\nredirect-gateway\nverb 7\nauth-user-pass\ndhcp-option DNS 10.0.0.1\n<ca>\nCA TEXT\n</ca>"
-    private fun lines(config: OpenVpnConfig, secrets: Map<String, String> = emptyMap(), ipv6: Boolean = false) = config.text(secrets, ipv6).lines()
+    private fun lines(config: OpenVpnConfig, ipv6: Boolean = false) = config.text(ipv6).lines()
 
     @Test
     fun `keeps the connection and decides the rest itself`() {
@@ -38,14 +38,17 @@ class OpenVpnConfigTest {
     }
 
     @Test
-    fun `a broken cipher is not offered`() = assertFalse("data-ciphers" in OpenVpnConfig(openVpnProfile("client\ncipher DES-CBC")).text(emptyMap(), false))
+    fun `a broken cipher is not offered`() = assertFalse("data-ciphers" in OpenVpnConfig(openVpnProfile("client\ncipher DES-CBC")).text(false))
 
     @Test
-    fun `keys are put into the text`() {
+    fun `keys stay apart from the text`() {
         val key = SecretName.openVpn("key")
         val config = OpenVpnConfig(openVpnProfile("client\nremote a\n<cert>\nC\n</cert>", secrets = setOf(key)))
         assertEquals(mapOf("key" to key), config.keys)
-        assertEquals(listOf("<key>", "K", "</key>"), lines(config, mapOf("key" to "K\n")).dropWhile { it != "<key>" }.take(3))
+        assertEquals("<key>\nK\n</key>\n", config.secretText(mapOf("key" to "K\n")))
+        val pem = "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"
+        assertEquals("<key>\n$pem\n</key>\n", config.secretText(mapOf("key" to "Bag Attributes\n    name: sam\n$pem\n# end\n")))
+        assertFalse("<key>" in lines(config))
         assertEquals(emptyList(), config.problems)
     }
 
@@ -106,6 +109,18 @@ class OpenVpnConfigTest {
         } finally {
             Files.deleteIfExists(pipe)
             Files.deleteIfExists(pipe.parent)
+            Files.delete(folder)
+        }
+    }
+
+    @Test
+    fun `a text that the service wouldn't take is explained`() {
+        val folder = Files.createTempDirectory("pipe")
+        try {
+            val message = assertFailsWith<OpenVpnStartException> { OpenVpnService(pipe = "${folder.resolve("pipe")}").start(folder, emptyList(), "x".repeat(4_096)) }.message
+            assertTrue("too long" in message, message)
+        } finally {
+            Files.deleteIfExists(folder.resolve("pipe"))
             Files.delete(folder)
         }
     }

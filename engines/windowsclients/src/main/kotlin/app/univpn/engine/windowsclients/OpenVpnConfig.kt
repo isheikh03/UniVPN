@@ -33,8 +33,8 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
         if (profile.network.killSwitch) add("The kill switch doesn't work on Windows yet. Turn it off in the profile to connect.")
     }
 
-    /** [blockIpv6]: the computer has IPv6, so the VPN has to stop it instead of letting it go around. */
-    fun text(secrets: Map<String, String>, blockIpv6: Boolean): String = buildString {
+    /** Everything except the keys. [blockIpv6]: the computer has IPv6, so the VPN has to stop it instead of letting it go around. */
+    fun text(blockIpv6: Boolean): String = buildString {
         fun line(vararg words: String) = appendLine(OpenVpnSyntax.join(words.toList()))
         // Files keep options long after OpenVPN has dropped them, and it would refuse the whole file.
         line("ignore-unknown-option", *DROPPED)
@@ -51,11 +51,18 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
             block.forEach { line(*it.toTypedArray()) }
             appendLine("</connection>")
         }
-        (document.blocks + secrets).forEach { (tag, text) ->
-            appendLine("<$tag>")
-            appendLine(text.trim())
-            appendLine("</$tag>")
-        }
+        document.blocks.forEach { (tag, text) -> section(tag, text) }
+    }
+
+    /** The keys, by the name of their section. Notes around them are left out, as OpenVPN's service takes only a short text. */
+    fun secretText(secrets: Map<String, String>): String = buildString {
+        secrets.forEach { (tag, text) -> section(tag, PEM.findAll(text).joinToString("\n") { it.value }.ifEmpty { text }) }
+    }
+
+    private fun StringBuilder.section(tag: String, text: String) {
+        appendLine("<$tag>")
+        appendLine(text.trim())
+        appendLine("</$tag>")
     }
 
     /** Left out of the file, because the profile or this engine decides it. */
@@ -112,6 +119,7 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
 
     private companion object {
         val KEYS = listOf("key", "pkcs12", "tls-auth", "tls-crypt", "tls-crypt-v2")
+        val PEM = Regex("-----BEGIN ([^-]+)-----.*?-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
         val SOUND_CIPHER = Regex("(AES|CAMELLIA|ARIA)-(128|192|256)-CBC")
         val DROPPED = arrayOf(
             "ncp-disable", "key-method", "comp-noadapt", "tun-ipv6", "ifconfig-nowarn", "keysize", "link-mtu", "persist-remote-ip",

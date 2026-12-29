@@ -3,6 +3,7 @@ package app.univpn.engine.windowsclients
 import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.CredentialPrompt
 import app.univpn.domain.FieldKeys
+import app.univpn.domain.OpenVpnSyntax
 import app.univpn.domain.PromptField
 import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue
@@ -81,7 +82,7 @@ class OpenVpnForWindows(
             }
             val outside = probe.waysOut().ipv6 != null
             if (outside && profile.network.blockIpv6) emit(EngineEvent.Note("Your network has IPv6. UniVPN blocks it while this VPN is connected."))
-            Session(profile, config, given, credentials).run(this, config.text(keys.mapValues { it.value.orEmpty() }, outside))
+            Session(profile, config, given, credentials).run(this, config.text(outside), config.secretText(keys.mapValues { it.value.orEmpty() }))
         } catch (e: OpenVpnStartException) {
             log.warn("OpenVPN did not start: {}", e.message)
             emit(EngineEvent.Ended(if (e.needsPermission) EndReason.PERMISSION else EndReason.SYSTEM, e.message))
@@ -103,7 +104,7 @@ class OpenVpnForWindows(
         private var signedIn = false
         private val meter = SilenceMeter()
 
-        suspend fun run(out: FlowCollector<EngineEvent>, text: String) {
+        suspend fun run(out: FlowCollector<EngineEvent>, text: String, secrets: String) {
             val files = RuntimeFiles(folder)
             var running: RunningOpenVpn? = null
             var control: Management? = null
@@ -114,15 +115,16 @@ class OpenVpnForWindows(
                 val password = HexFormat.of().formatHex(ByteArray(24).also(SecureRandom()::nextBytes))
                 val passwordFile = files.write("control", "$password\n".toByteArray())
                 val logFile = passwordFile.resolveSibling("openvpn.log")
-                val openVpn = program.start(
-                    folder,
-                    listOf(
-                        // The log comes first, so that complaints about the file get into it.
-                        "--log", "$logFile", "--config", "stdin", "--management", "127.0.0.1", "$port", "$passwordFile",
-                        "--management-hold", "--management-query-passwords", "--management-signal", "--suppress-timestamps",
-                    ),
-                    text,
+                val settings = files.write(
+                    "settings",
+                    // The log comes first, so that complaints about the rest get into it.
+                    (listOf(
+                        listOf("log", "$logFile"), listOf("management", "127.0.0.1", "$port", "$passwordFile"),
+                        listOf("management-hold"), listOf("management-query-passwords"), listOf("management-signal"), listOf("suppress-timestamps"),
+                    ).joinToString("") { OpenVpnSyntax.join(it) + "\n" } + text).toByteArray(),
                 )
+                // Company profiles are too long for the service, so only the keys go this way, and the rest is in the file.
+                val openVpn = program.start(folder, listOf("--config", "stdin"), OpenVpnSyntax.join(listOf("config", "${folder.relativize(settings)}")) + "\n" + secrets)
                 running = openVpn
                 remember(openVpn.pid)
                 val line = open(openVpn, port, password)

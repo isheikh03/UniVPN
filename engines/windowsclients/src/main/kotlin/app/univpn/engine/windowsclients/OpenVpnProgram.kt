@@ -66,7 +66,7 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
         try {
             // Three texts in one message, each with a zero at the end. The service keeps OpenVPN's input open for good, so
             // OpenVPN would wait for more. Windows programs take this character as the end of a text.
-            connection.write("$folder\u0000${options.joinToString(" ", transform = Elevation::quoted)}\u0000$input$END_OF_TEXT\u0000".toByteArray(Charsets.UTF_16LE))
+            connection.write(message(folder, options, input).toByteArray(Charsets.UTF_16LE))
             val answer = ByteArray(4_096)
             val size = connection.read(answer)
             return Running(connection, pid(if (size > 0) String(answer, 0, size, Charsets.UTF_16LE) else ""))
@@ -74,6 +74,13 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
             connection.close()
             throw e
         }
+    }
+
+    private fun message(folder: Path, options: List<String>, input: String): String {
+        val message = "$folder\u0000${options.joinToString(" ", transform = Elevation::quoted)}\u0000$input$END_OF_TEXT\u0000"
+        // The service would hang up without a word.
+        if (message.length > LONGEST_MESSAGE) throw OpenVpnStartException("The key of this profile is too long for OpenVPN on Windows. Ask your administrator for a key of 2048 or 3072 bits, or one with elliptic curves.")
+        return message
     }
 
     private class Running(private val connection: AutoCloseable, override val pid: Long) : RunningOpenVpn {
@@ -96,6 +103,8 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
             throw OpenVpnStartException("OpenVPN's background service couldn't start the VPN (error ${lines[0].take(12).ifEmpty { "unknown" }}).")
         }
 
+        /** From GetStartupData in the source of OpenVPN's service. */
+        private const val LONGEST_MESSAGE = 4_096
         private const val PATIENCE = 3_000_000_000L
         private const val END_OF_TEXT = '\u001a'
         private const val ACCESS_DENIED = 5L
