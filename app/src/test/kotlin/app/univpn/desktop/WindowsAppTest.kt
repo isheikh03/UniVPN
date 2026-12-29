@@ -62,6 +62,13 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
     private fun system() = Adapters.read().filter { it.device.state == DeviceState.CONNECTED }.map { "${it.device.name} ${it.device.addresses.filter { a -> "." in a }} ${it.device.gateways} ${it.dns}" }.sorted() +
         routes().lines().map { it.trim().replace(Regex(" +"), " ") }.filter { it.startsWith("10.71.2.") }.distinct().sorted()
 
+    /** Windows can take a moment to remove the last route. */
+    private fun assertRestored(before: List<String>) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (system() != before && System.nanoTime() < end) Thread.sleep(100)
+        assertEquals(before, system(), "Windows must look like before")
+    }
+
     /** When [test] fails, packaging/windows/evidence.ps1 writes down what the network looked like at that moment. */
     private fun observed(name: String, test: () -> Unit) = try {
         test()
@@ -97,7 +104,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
                 val stats = runBlocking { withTimeout(20.seconds) { models.connections.state.first { ((it as? ConnectionState.Connected)?.stats?.receivedBytes ?: 0) > 0 } } }
                 println("Traffic: ${(stats as ConnectionState.Connected).stats}")
                 disconnect()
-                assertEquals(before, system(), "Windows must look like before")
+                assertRestored(before)
             }
             // Switching off and on again quickly.
             repeat(6) {
@@ -105,7 +112,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
                 await<ConnectionState.Connected>()
                 disconnect()
             }
-            assertEquals(before, system())
+            assertRestored(before)
             // A wrong password is asked again, and the right one then works.
             val id = save(protocol, server, shared + (SecretName.PASSWORD to "wrong-Pass1")).also(ids::add)
             assertTrue(models.connections.connect(id))
@@ -114,7 +121,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
             models.connections.answer(mapOf(SecretName.PASSWORD to SecretValue.of("right-Pass1")), false)
             await<ConnectionState.Connected>()
             disconnect()
-            assertEquals(before, system())
+            assertRestored(before)
             // A server whose certificate has another name never gets the password. L2TP has no certificate, only the shared key.
             val other = if (protocol == VpnProtocol.L2TP) save(protocol, server, mapOf(SecretName.PASSWORD to "right-Pass1", SecretName.PRESHARED_KEY to "wrong key"))
             else save(protocol, server + (FieldKeys.HOST to if (sstp) "other-sstp.lab.test" else "other.lab.test"), mapOf(SecretName.PASSWORD to "right-Pass1"))
@@ -159,7 +166,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
                 val stats = runBlocking { withTimeout(20.seconds) { models.connections.state.first { ((it as? ConnectionState.Connected)?.stats?.receivedBytes ?: 0) > 0 } } }
                 println("Traffic: ${(stats as ConnectionState.Connected).stats}")
                 disconnect()
-                assertEquals(before, system(), "Windows must look like before")
+                assertRestored(before)
             }
             repeat(4) {
                 assertTrue(models.connections.connect(ids[it % 2]))
@@ -174,7 +181,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
                 assertTrue("10.99.0.1" in await<ConnectionState.Connected>().tunnel.dns)
                 disconnect()
             }
-            assertEquals(before, system())
+            assertRestored(before)
             Files.walk(dir).use { files -> files.filter(Files::isRegularFile).map { "${it.fileName}" }.toList() }.let { left ->
                 assertTrue(left.none { it.endsWith(".dpapi") || it == "control" || it == "openvpn.session" }, "$left")
             }
@@ -200,7 +207,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
             assertNull(windows.state(connection))
             assertEquals(emptyList(), windows.open())
             assertTrue(Files.notExists(book))
-            assertEquals(before, system())
+            assertRestored(before)
         } finally {
             windows.hangUp(connection)
         }

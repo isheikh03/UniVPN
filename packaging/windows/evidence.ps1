@@ -24,6 +24,7 @@ if ($name) {
     '--- packets'
     Linux "tail -n 45 /var/log/packets.log | cut -c12-20,27-150"
     if ($name -match 'openvpn|sophos') { '--- server'; Linux "docker exec univpn-lab-vpn tail -n 25 /var/log/$name.log | cut -c12-200" }
+    if ($name -match 'IKEV2|L2TP') { '--- server'; Linux "docker exec univpn-lab-vpn tail -n 40 /var/log/charon.log | cut -c1-140; docker exec univpn-lab-vpn ps -eo pid,stat,wchan:20,args | grep -E 'charon|pppd|xl2tpd' | cut -c1-120" }
     if ($name -eq 'SSTP') { '--- server'; Linux "docker exec univpn-lab-sstp sh -c 'find / -name vpn_*.log -not -path /proc/* 2>/dev/null | xargs tail -n 25'" }
   } *>&1 | ForEach-Object { "$_" } | Set-Content "$folder\$(Get-Date -Format HHmmss)-$name.txt"
   exit 0
