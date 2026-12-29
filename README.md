@@ -13,12 +13,12 @@ For 64-bit computers (x86-64). Java is included.
 
 | System | Download |
 |---|---|
-| Debian, Ubuntu | [univpn_0.13.3_amd64.deb](https://github.com/isheikh03/UniVPN/releases/latest/download/univpn_0.13.3_amd64.deb) |
-| Fedora, Red Hat family, openSUSE | [univpn-0.13.3-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/releases/latest/download/univpn-0.13.3-1.x86_64.rpm) |
-| Other Linux systems | [UniVPN-0.13.3-x86_64.AppImage](https://github.com/isheikh03/UniVPN/releases/latest/download/UniVPN-0.13.3-x86_64.AppImage) |
-| Windows (early version) | [UniVPN-0.13.3.msi](https://github.com/isheikh03/UniVPN/releases/latest/download/UniVPN-0.13.3.msi) |
+| Debian, Ubuntu | [univpn_0.13.3_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.13.3_amd64.deb) |
+| Fedora, Red Hat family, openSUSE | [univpn-0.13.3-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.13.3-1.x86_64.rpm) |
+| Other Linux systems | [UniVPN-0.13.3-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.13.3-x86_64.AppImage) |
+| Windows (early version) | [UniVPN-0.13.3.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.13.3.msi) |
 
-[How to install](docs/INSTALLATION.md) · [Checksums](https://github.com/isheikh03/UniVPN/releases/latest/download/SHA256SUMS) · [All versions](https://github.com/isheikh03/UniVPN/releases)
+[How to install](docs/INSTALLATION.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
 
 > **Windows is an early version.** SSH tunnels work. IKEv2, L2TP and SSTP are still being tested and can fail, for example when you reconnect. OpenVPN, WireGuard and the company VPNs can be saved, but not connected yet. The installer isn't signed, so Windows shows a warning.
 

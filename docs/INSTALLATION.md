@@ -1,6 +1,6 @@
 # Installation
 
-UniVPN needs a 64-bit x86 computer. Java is included. The [downloads](https://github.com/isheikh03/UniVPN/releases/latest) have a list of checksums, `SHA256SUMS`.
+UniVPN needs a 64-bit x86 computer. Java is included. The [downloads](../README.md#download) have a list of checksums, `SHA256SUMS`.
 
 ## Linux
 
@@ -17,7 +17,7 @@ Installing, starting and removing were tested in containers on Debian 12 and 13,
 
 The AppImage needs `fusermount3` from the package `fuse3`, which most desktops have. Without it, start it with `APPIMAGE_EXTRACT_AND_RUN=1`. If you move the file, turn "Start UniVPN when I sign in" off and on again.
 
-If the release has a `SHA256SUMS.asc`, check the files first:
+If the downloads have a `SHA256SUMS.asc`, check the files first:
 
 ```bash
 gpg --verify SHA256SUMS.asc && sha256sum --check --ignore-missing SHA256SUMS
