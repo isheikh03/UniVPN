@@ -104,7 +104,11 @@ class MacHelper internal constructor(
         @Synchronized
         fun ask(lines: List<String>): String {
             answers.clear()
-            write((lines.joinToString("\n") + "\n").toByteArray())
+            try {
+                write((lines.joinToString("\n") + "\n").toByteArray())
+            } catch (_: IOException) {
+                throw HelperException("The part with administrator rights has ended")
+            }
             val answer = answers.poll(PATIENCE, TimeUnit.SECONDS)
             if (answer == null) {
                 // A late answer would be taken for the one to the next order.

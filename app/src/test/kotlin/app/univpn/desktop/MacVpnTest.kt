@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -30,6 +32,7 @@ import kotlin.test.assertTrue
 
 /** Real tunnels with the packaged helper, on a throwaway Mac. packaging/macos/vpn-lab.sh starts the servers and this. */
 @Timeout(120)
+@EnabledOnOs(OS.MAC)
 @EnabledIfEnvironmentVariable(named = "UNIVPN_LAB", matches = ".+")
 class MacVpnTest {
     private val lab = Path.of(System.getenv("UNIVPN_LAB"))

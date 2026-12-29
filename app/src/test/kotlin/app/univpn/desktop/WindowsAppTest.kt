@@ -58,8 +58,17 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
 
     private fun routes() = ProcessBuilder("route", "print", "-4", "10.*").redirectErrorStream(true).start().inputStream.bufferedReader().readText()
 
-    /** Adapters, addresses and gateways, to compare before and after. */
-    private fun system() = Adapters.read().filter { it.device.state == DeviceState.CONNECTED }.map { "${it.device.name} ${it.device.addresses.filter { a -> "." in a }} ${it.device.gateways} ${it.dns}" }.sorted()
+    /** Adapters, addresses, gateways and the routes to the lab, to compare before and after. */
+    private fun system() = Adapters.read().filter { it.device.state == DeviceState.CONNECTED }.map { "${it.device.name} ${it.device.addresses.filter { a -> "." in a }} ${it.device.gateways} ${it.dns}" }.sorted() +
+        routes().lines().map { it.trim().replace(Regex(" +"), " ") }.filter { it.startsWith("10.71.2.") }.distinct().sorted()
+
+    /** When [test] fails, packaging/windows/evidence.ps1 writes down what the network looked like at that moment. */
+    private fun observed(name: String, test: () -> Unit) = try {
+        test()
+    } catch (e: Throwable) {
+        System.getenv("UNIVPN_LAB_EVIDENCE")?.let { ProcessBuilder("pwsh", "-NoProfile", "-File", it, name).inheritIO().start().waitFor() }
+        throw e
+    }
     private fun visit(address: String) = try {
         (URI(address).toURL().openConnection(Proxy.NO_PROXY).apply { connectTimeout = 8_000; readTimeout = 8_000 }).getInputStream().use { String(it.readAllBytes()) }
     } catch (e: IOException) { "$e" }
@@ -68,7 +77,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
     @ParameterizedTest
     @EnumSource(VpnProtocol::class, names = ["IKEV2", "L2TP", "SSTP"])
     @EnabledIfEnvironmentVariable(named = "UNIVPN_LAB", matches = "windows")
-    fun `connects a real vpn with the client of Windows`(protocol: VpnProtocol) {
+    fun `connects a real vpn with the client of Windows`(protocol: VpnProtocol) = observed(protocol.name) {
         val sstp = protocol == VpnProtocol.SSTP
         val server = mapOf(FieldKeys.HOST to if (sstp) "sstp.lab.test" else "vpn.lab.test", FieldKeys.USERNAME to "sam")
         val shared = if (protocol == VpnProtocol.L2TP) mapOf(SecretName.PRESHARED_KEY to "lab shared key") else emptyMap()
@@ -128,7 +137,7 @@ class WindowsAppTest : RealAppTest(WindowsHost, { AppPaths.forWindows(mapOf("LOC
     @ParameterizedTest
     @ValueSource(strings = ["openvpn.ovpn", "sophos.ovpn", "wireguard4.conf"])
     @EnabledIfEnvironmentVariable(named = "UNIVPN_LAB_FILES", matches = ".+")
-    fun `connects a real vpn with its official program`(file: String) {
+    fun `connects a real vpn with its official program`(file: String) = observed(file.substringBefore('.')) {
         val wireGuard = file.endsWith(".conf")
         val signIn = if (wireGuard) emptyMap() else mapOf(FieldKeys.USERNAME to "sam")
         val password = when (file) { "openvpn.ovpn" -> "right-Pass1"; "sophos.ovpn" -> "right-Pass1123456"; else -> null }

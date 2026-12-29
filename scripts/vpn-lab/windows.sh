@@ -4,7 +4,7 @@
 # through routes: vpn 10.71.2.10 and sstp 10.71.2.11. It has none to the website at 10.71.2.20, which must be visited through the VPN.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); state=/var/lib/univpn-lab
-if ! command -v dockerd >/dev/null; then apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables curl >/dev/null; fi
+if ! command -v dockerd >/dev/null; then apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends docker.io docker-buildx iptables curl tcpdump >/dev/null; fi
 if ! docker info >/dev/null 2>&1; then
   (setsid dockerd > /var/log/dockerd.log 2>&1 &)
   for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 0.5; done

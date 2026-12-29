@@ -16,6 +16,7 @@ import app.univpn.engine.Guard
 import app.univpn.platform.PlatformProbe
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.FlowCollector
+import org.slf4j.LoggerFactory
 import java.util.Base64
 
 /** A network adapter as this engine needs to know it. */
@@ -33,6 +34,8 @@ open class OpenVpnSession(
     private var tries = 0
     private var signedIn = false
     private val meter = SilenceMeter()
+    private val log = LoggerFactory.getLogger(javaClass)
+    private val words = ArrayDeque<String>()
 
     /** Sees everything that OpenVPN says, before this class does. */
     protected open fun heard(message: String) = Unit
@@ -42,11 +45,29 @@ open class OpenVpnSession(
 
     /** Returns when OpenVPN has ended or should be ended. Null when it never said why. */
     suspend fun follow(line: Management, out: FlowCollector<EngineEvent>): EngineEvent.Ended? {
-        for (message in line.lines) {
-            heard(message)
-            handle(message, line, out)?.let { return it }
+        try {
+            for (message in line.lines) {
+                heard(message)
+                remember(message)
+                handle(message, line, out)?.let { return it }
+            }
+            return if (tunnel != null) EngineEvent.Ended(EndReason.LOST, "The connection to the server was lost.") else trouble
+        } finally {
+            // Also when the time is up. Without this, nobody could find out why.
+            if (tunnel == null && words.isNotEmpty()) log.info("OpenVPN did not connect. Its last words:\n{}", words.joinToString("\n"))
         }
-        return if (tunnel != null) EngineEvent.Ended(EndReason.LOST, "The connection to the server was lost.") else trouble
+    }
+
+    /** OpenVPN's own log has no passwords or keys. Left out are UniVPN's orders, which name the user, and what belongs to one sign-in. */
+    private fun remember(message: String) {
+        val text = when {
+            message.startsWith(">LOG:") -> message.substringAfter(':').split(',', limit = 3).getOrNull(2) ?: return
+            message.startsWith(">STATE:") -> "State: " + message.split(',').getOrElse(1) { return }
+            else -> return
+        }
+        if (PRIVATE.any(text::contains)) return
+        if (words.size == LAST_WORDS) words.removeFirst()
+        words += text.take(300)
     }
 
     /** Null as long as the session goes on. */
@@ -155,6 +176,8 @@ open class OpenVpnSession(
 
     companion object {
         val CHALLENGE = SecretName("challenge-response")
+        private const val LAST_WORDS = 60
+        private val PRIVATE = listOf("MANAGEMENT:", "CRV1", "auth-token")
         private const val DEVICE_TRIES = 40
         private const val DEVICE_PAUSE = 200L
         private const val IPV6_EVERY = 10

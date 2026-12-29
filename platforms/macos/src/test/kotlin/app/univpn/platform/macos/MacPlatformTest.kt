@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.condition.DisabledOnOs
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
@@ -95,7 +96,9 @@ class MacPlatformTest {
         assertEquals(listOf<Boolean?>(false, true, false), MacThemeSource({ styles.removeFirstOrNull() }, 1.milliseconds).prefersDark().take(3).toList())
     }
 
+    // Windows writes the paths of a Mac differently.
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     fun `starts at sign-in only from a place that stays`(@TempDir home: Path) = runTest {
         val agents = home.resolve("Library/LaunchAgents")
         val autostart = MacAutostart(Path.of("/Applications/A & B/UniVPN.app/Contents/MacOS/UniVPN"), agents)

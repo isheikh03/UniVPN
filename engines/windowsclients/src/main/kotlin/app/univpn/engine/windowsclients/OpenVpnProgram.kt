@@ -5,12 +5,15 @@ import app.univpn.platform.windows.Elevation
 import app.univpn.platform.windows.LocalPorts
 import app.univpn.platform.windows.UserRegistry
 import app.univpn.platform.windows.WindowsRegistry
+import org.slf4j.LoggerFactory
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** An OpenVPN that runs. */
 interface RunningOpenVpn : AutoCloseable {
@@ -20,6 +23,9 @@ interface RunningOpenVpn : AutoCloseable {
     /** Whether this process, and no other program, listens at the port. */
     fun listensAt(port: Int): Boolean
     fun kill() { ProcessHandle.of(pid).ifPresent(ProcessHandle::destroyForcibly) }
+
+    /** Call this when the process has ended. Returns once everything that was changed for it is put back. */
+    override fun close()
 }
 
 /** The official OpenVPN, which the user installs. */
@@ -83,9 +89,31 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
         return message
     }
 
-    private class Running(private val connection: AutoCloseable, override val pid: Long) : RunningOpenVpn {
+    /**
+     * When OpenVPN has ended, the service still takes back the addresses, routes and name servers that are left, and then hangs up.
+     * A connection that starts before that could lose its own.
+     */
+    internal class Running(private val connection: RandomAccessFile, override val pid: Long) : RunningOpenVpn {
+        private val finished = CountDownLatch(1)
+
+        init {
+            Thread.ofPlatform().daemon().name("openvpn-service").start {
+                try {
+                    val rest = ByteArray(1_024)
+                    while (connection.read(rest) >= 0) continue
+                } catch (_: IOException) {
+                    // This is how Windows says that the service has hung up.
+                } finally {
+                    finished.countDown()
+                    connection.close()
+                }
+            }
+        }
+
         override fun listensAt(port: Int) = LocalPorts.listener(port) == pid
-        override fun close() = connection.close()
+        override fun close() {
+            if (!finished.await(TIDY_UP, TimeUnit.SECONDS)) LoggerFactory.getLogger(OpenVpnService::class.java).warn("OpenVPN's service is still tidying up")
+        }
     }
 
     internal companion object {
@@ -106,6 +134,7 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
         /** From GetStartupData in the source of OpenVPN's service. */
         private const val LONGEST_MESSAGE = 4_096
         private const val PATIENCE = 3_000_000_000L
+        private const val TIDY_UP = 10L
         private const val END_OF_TEXT = '\u001a'
         private const val ACCESS_DENIED = 5L
     }

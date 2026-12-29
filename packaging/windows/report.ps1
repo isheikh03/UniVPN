@@ -14,7 +14,7 @@ Get-ChildItem $root -Recurse -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue 
     $name = "$($suite.name -replace '.*\.', ''): $($case.name)"
     if ($null -ne $case.SelectSingleNode('skipped')) { $left += $name } elseif ($suite.name -match 'Windows|SafetyTest' -or $case.name -match 'real') { $real += "$name ($($case.time) s)" }
   }
-  if ($suite.name -match 'RealWindows|WindowsAppTest') { Note 'notice' 'What Windows answered' ((($suite.'system-out'.'#cdata-section') -split "`n" | Where-Object { $_ -notmatch ' INFO |^\d\d:' -or $_ -match 'RemoteAccessEngine|ForWindows' }) -join "`n") }
+  if ($suite.name -match 'RealWindows|WindowsAppTest') { Note 'notice' 'What Windows answered' ((($suite.'system-out'.'#cdata-section') -split "`n" | Where-Object { $_ -notmatch ' INFO |^\d\d:' -or $_ -match 'RemoteAccessEngine|ForWindows|OpenVpnSession' } | Where-Object { $_ -notmatch '^\s+at ' }) -join "`n") }
 }
 Note 'notice' 'Tests' "$($count.tests) tests, $($count.failed) failed, $($count.skipped) skipped`n`nRan against Windows:`n$($real -join "`n")`n`nSkipped:`n$($left -join "`n")"
 $installer = "$root\build\windows-test\result.txt"

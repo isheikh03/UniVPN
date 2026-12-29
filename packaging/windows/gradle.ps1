@@ -13,7 +13,8 @@ $watch = Start-ThreadJob -ArgumentList $stuck {
     Stop-Process -Id $id -Force
   }
 }
-& "$root\gradlew.bat" --console=plain @args 2>&1 | ForEach-Object { "$_" } | Tee-Object $log
+# One after the other: the tests of all modules use the same Windows, and one VPN would disturb the next.
+& "$root\gradlew.bat" --console=plain --no-parallel @args 2>&1 | ForEach-Object { "$_" } | Tee-Object $log
 $code = $LASTEXITCODE
 $watch | Stop-Job -PassThru | Remove-Job
 if (Test-Path $stuck) {

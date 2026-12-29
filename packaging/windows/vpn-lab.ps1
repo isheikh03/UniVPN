@@ -27,9 +27,12 @@ Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n10.71.2.10 vpn.lab
 wsl.exe -d Ubuntu-24.04 -u root -- cat /var/lib/univpn-lab/out/ca.crt | Set-Content -Encoding ascii "$out\lab-ca.crt"
 Import-Certificate -FilePath "$out\lab-ca.crt" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 New-Item -ItemType Directory -Force "$out\lab" | Out-Null
-foreach ($file in 'openvpn.ovpn', 'sophos.ovpn', 'wireguard4.conf') { wsl.exe -d Ubuntu-24.04 -u root -- cat "/var/lib/univpn-lab/out/$file" | Set-Content -Encoding ascii "$out\lab\$file" }
+# The file of a Sophos firewall sends the way to the server through the router of the internet. Here the server is elsewhere, so this line would cut it off.
+foreach ($file in 'openvpn.ovpn', 'sophos.ovpn', 'wireguard4.conf') { wsl.exe -d Ubuntu-24.04 -u root -- cat "/var/lib/univpn-lab/out/$file" | Where-Object { $_ -notmatch '^route remote_host .* net_gateway' } | Set-Content -Encoding ascii "$out\lab\$file" }
 if ((Invoke-WebRequest 'http://10.71.2.10/' -TimeoutSec 10 -SkipHttpErrorCheck).StatusCode -ne 200) { throw 'The VPN server does not answer' }
 "The server sees this computer as $([Text.Encoding]::ASCII.GetString((Invoke-WebRequest 'http://10.71.2.10/').Content))" | Tee-Object -Append $log
 if (!(Test-NetConnection sstp.lab.test -Port 443 -InformationLevel Quiet)) { throw 'The SSTP server does not answer' }
-"UNIVPN_LAB=windows`nUNIVPN_LAB_FILES=$out\lab" | Add-Content $env:GITHUB_ENV
+# What arrives in Linux and leaves it, for evidence.ps1.
+Start-Process wsl.exe -ArgumentList '-d', 'Ubuntu-24.04', '-u', 'root', '--', 'bash', '-c', '"tcpdump -i eth0 -nn -q -tttt -l net 10.71.2.0/24 > /var/log/packets.log 2>&1"' -WindowStyle Hidden
+"UNIVPN_LAB=windows`nUNIVPN_LAB_FILES=$out\lab`nUNIVPN_LAB_EVIDENCE=$PSScriptRoot\evidence.ps1" | Add-Content $env:GITHUB_ENV
 "::notice title=VPN lab::$(Tail)"
