@@ -14,10 +14,16 @@ Get-ChildItem $root -Recurse -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue 
     $name = "$($suite.name -replace '.*\.', ''): $($case.name)"
     if ($null -ne $case.SelectSingleNode('skipped')) { $left += $name } elseif ($suite.name -match 'Windows|SafetyTest' -or $case.name -match 'real') { $real += "$name ($($case.time) s)" }
   }
-  if ($suite.name -match 'RealWindows|WindowsAppTest') { Note 'notice' 'What Windows answered' ((($suite.'system-out'.'#cdata-section') -split "`n" | Where-Object { $_ -notmatch ' INFO |^\d\d:' }) -join "`n") }
+  if ($suite.name -match 'RealWindows|WindowsAppTest') { Note 'notice' 'What Windows answered' ((($suite.'system-out'.'#cdata-section') -split "`n" | Where-Object { $_ -notmatch ' INFO |^\d\d:' -or $_ -match 'RemoteAccessEngine' }) -join "`n") }
 }
 Note 'notice' 'Tests' "$($count.tests) tests, $($count.failed) failed, $($count.skipped) skipped`n`nRan against Windows:`n$($real -join "`n")`n`nSkipped:`n$($left -join "`n")"
 $installer = "$root\build\windows-test\result.txt"
 if (Test-Path $installer) { Note 'notice' 'Installer' (Get-Content $installer -Raw) }
 $ssh = "$env:ProgramData\ssh\logs\sshd.log"
 if ((Test-Path $ssh) -and $count.failed) { Note 'notice' 'SSH server' ((Get-Content $ssh -Tail 30) -join "`n") }
+if ($env:UNIVPN_LAB -and $count.failed) {
+  $env:WSL_UTF8 = '1'
+  function Lab($title, $command) { Note 'notice' $title ((wsl.exe -d Ubuntu-24.04 -u root -- bash -c $command 2>&1 | ForEach-Object { "$_" }) -join "`n") }
+  Lab 'IPsec server' "docker exec univpn-lab-vpn tail -n 400 /var/log/charon.log | grep -vE 'sending keep alive|\[CFG\].*(stroke|loaded|loading)' | cut -c1-170 | tail -n 32"
+  Lab 'L2TP server' "docker exec univpn-lab-vpn tail -n 25 /var/log/xl2tpd.log; docker exec univpn-lab-vpn ip -s xfrm state | head -30"
+}

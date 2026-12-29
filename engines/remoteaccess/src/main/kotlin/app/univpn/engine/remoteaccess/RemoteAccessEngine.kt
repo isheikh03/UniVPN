@@ -158,7 +158,10 @@ class RemoteAccessEngine(
                 emit(EngineEvent.Progress(ConnectionPhase.AUTHENTICATING, "The server answered. Signing in."))
             }
             if (step.connected) return null
-            if (step.ended) return explain(step.error, reached)
+            if (step.ended) {
+                log.atInfo().addKeyValue("code", step.error).addKeyValue("state", step.state).log("Windows could not connect")
+                return explain(step.error, reached)
+            }
         }
     }
 

@@ -79,7 +79,7 @@ class WindowsAppTest {
 
     private inline fun <reified T : ConnectionState> await(): T = runBlocking {
         withTimeout(90.seconds) { models.connections.state.first { it is T || (T::class != ConnectionState.Failed::class && it is ConnectionState.Failed) } }
-    }.let { assertIs<T>(it) }
+    }.let { assertIs<T>(it, "It is $it") }
 
     /**
      * Against a real SSH server, named by the environment:
@@ -133,6 +133,8 @@ class WindowsAppTest {
         withTimeout(30.seconds) { models.connections.state.first { it == ConnectionState.Disconnected } }
     }
 
+    private fun routes() = ProcessBuilder("route", "print", "-4", "10.*").redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+
     /** Adapters, addresses and gateways, to compare before and after. */
     private fun system() = Adapters.read().filter { it.device.state == DeviceState.CONNECTED }.map { "${it.device.name} ${it.device.addresses.filter { a -> "." in a }} ${it.device.gateways} ${it.dns}" }.sorted()
     private fun visit(address: String) = try {
@@ -158,8 +160,8 @@ class WindowsAppTest {
                 println("$protocol, $routing: $tunnel")
                 assertTrue(tunnel.addresses.any { it.startsWith(inside) }, "$tunnel")
                 assertEquals(routing == FieldKeys.ROUTE_ALL, tunnel.carriesInternet)
-                val seen = visit(if (sstp) "http://10.72.0.20/" else "http://10.99.0.1/")
-                assertTrue(seen.startsWith(if (sstp) "10.72.0.11" else inside), "The website saw $seen")
+                val seen = visit(if (sstp) "http://10.71.2.20/" else "http://10.99.0.1/")
+                assertTrue(seen.startsWith(if (sstp) "10.71.2.11" else inside), "The website saw $seen\n${routes()}")
                 val stats = runBlocking { withTimeout(20.seconds) { models.connections.state.first { ((it as? ConnectionState.Connected)?.stats?.receivedBytes ?: 0) > 0 } } }
                 println("Traffic: ${(stats as ConnectionState.Connected).stats}")
                 disconnect()

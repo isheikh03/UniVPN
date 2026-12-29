@@ -10,7 +10,9 @@ import java.lang.foreign.ValueLayout
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import java.net.InetAddress
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -174,13 +176,18 @@ class WindowsRemoteAccess(private val phonebook: Path) : RemoteAccess {
             size.set(INT, 0, (CONNECTION_SIZE * room).toInt())
             when (val code = CONNECTIONS(all, size, count).value) {
                 0 -> return List(count.int(0)) { all.asSlice(it * CONNECTION_SIZE, CONNECTION_SIZE) }
-                    .filter { it.asSlice(818, 520).getString(0, Charsets.UTF_16LE).equals("$phonebook", ignoreCase = true) }.map { it.pointer(4).address() }
+                    .filter { isOwn(it.asSlice(818, 520).getString(0, Charsets.UTF_16LE)) }.map { it.pointer(4).address() }
                 TOO_SMALL -> room = (size.int(0) / CONNECTION_SIZE).toInt() + 4
                 else -> throw WindowsException("Reading the connections", code)
             }
         }
         @Suppress("UNREACHABLE_CODE") emptyList()
     }
+
+    /** Windows can write the same path in more than one way, for example with short folder names like RUNNER~1. */
+    private fun isOwn(book: String): Boolean = book.equals("$phonebook", ignoreCase = true) || try {
+        book.isNotEmpty() && Files.isSameFile(Path.of(book), phonebook)
+    } catch (_: IOException) { false } catch (_: InvalidPathException) { false }
 
     override fun message(error: Int): String? = Arena.ofConfined().use { arena ->
         val text = arena.allocate(1_024, 2)
