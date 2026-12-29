@@ -1,5 +1,6 @@
 # Installs the new .msi, starts UniVPN, and removes it again. For a throwaway Windows only: run it as administrator.
 $ErrorActionPreference = 'Stop'
+trap { "::error title=Installer::$_ (line $($_.InvocationInfo.ScriptLineNumber))"; exit 1 }
 $root = Resolve-Path "$PSScriptRoot\..\.."
 $out = "$root\build\windows-test"
 New-Item -ItemType Directory -Force $out | Out-Null

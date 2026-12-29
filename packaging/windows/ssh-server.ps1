@@ -1,12 +1,13 @@
 # For automatic tests on a throwaway Windows: starts the SSH server that comes with Git, only reachable from this computer,
 # with new keys, and a small website. Tells the tests about them through GITHUB_ENV.
 $ErrorActionPreference = 'Stop'
+trap { "::error title=SSH server::$_ (line $($_.InvocationInfo.ScriptLineNumber))"; exit 1 }
 $dir = Join-Path $env:RUNNER_TEMP 'ssh'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $git = 'C:\Program Files\Git\usr\bin'
-& "$git\ssh-keygen.exe" -q -t ed25519 -N '""' -f "$dir\host"
-& "$git\ssh-keygen.exe" -q -t rsa -b 4096 -N '""' -f "$dir\user"
-if (!(Test-Path "$dir\host") -or !(Test-Path "$dir\user")) { throw 'No keys' }
+& "$git\ssh-keygen.exe" -q -t ed25519 -N '' -f "$dir\host"
+& "$git\ssh-keygen.exe" -q -t rsa -b 4096 -N '' -f "$dir\user"
+if (!(Test-Path "$dir\host") -or !(Test-Path "$dir\user")) { throw 'ssh-keygen made no keys' }
 $posix = & "$git\cygpath.exe" -u $dir
 @"
 Port 2222
