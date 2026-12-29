@@ -65,7 +65,13 @@ The same source gives identical packages, if built on the same day or with the s
 ./gradlew --write-verification-metadata sha256 check :infrastructure:security:keyringTest :app:createDistributable :app:listLibraries
 ```
 
-It covers Linux only. Other systems need the files for their platform added.
+Then build once with an empty cache, because Gradle leaves out some files that it already has:
+
+```bash
+GRADLE_USER_HOME=$(mktemp -d) ./gradlew --no-daemon check
+```
+
+If that names a missing file, run the first command with `GRADLE_USER_HOME` set to another empty folder and `--dry-run` added. It writes `gradle/verification-metadata.dryrun.xml`. Compare the new checksums with Maven Central before you use them.
 
 ## Versions
 
