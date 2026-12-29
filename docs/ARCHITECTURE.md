@@ -9,18 +9,20 @@ graph TD
     security[":infrastructure:security<br/>Secret Service, Credential Manager and Keychain vaults"]
     linux[":platforms:linux<br/>NetworkManager, theme, autostart"]
     windows[":platforms:windows<br/>Credential Manager, network, theme, autostart"]
-    macos[":platforms:macos<br/>Keychain, network, theme, autostart"]
+    macos[":platforms:macos<br/>Keychain, network, theme, autostart, tunnels"]
     nm[":engines:networkmanager<br/>all VPN types, kill switch"]
     oc[":engines:openconnect<br/>sign-in for AnyConnect and Fortinet"]
     ra[":engines:remoteaccess<br/>IKEv2, L2TP, SSTP on Windows"]
     wc[":engines:windowsclients<br/>OpenVPN, WireGuard, AnyConnect, Fortinet<br/>and the kill switch on Windows"]
+    mc[":engines:macclients<br/>OpenVPN and WireGuard on macOS,<br/>and their helper with administrator rights"]
+    cl[":engines:clients<br/>what OpenVPN needs on Windows and macOS alike"]
     px[":engines:proxy<br/>SSH, proxies, Shadowsocks"]
     application[":core:application<br/>use cases, ports, importers"]
     engine[":core:engine-spi"]
     platform[":core:platform-spi"]
     domain[":core:domain<br/>pure Kotlin"]
 
-    app --> persistence & security & linux & windows & macos & nm & ra & wc & px & application
+    app --> persistence & security & linux & windows & macos & nm & ra & wc & mc & px & application
     persistence --> application
     security --> application & windows & macos
     linux --> platform
@@ -29,7 +31,9 @@ graph TD
     nm --> engine & linux & oc
     oc --> engine & platform
     ra --> engine & windows
-    wc --> engine & windows & oc
+    wc --> engine & windows & oc & cl
+    mc --> engine & macos & cl
+    cl --> engine & platform
     px --> engine & platform
     application --> domain & engine & platform
     engine --> domain

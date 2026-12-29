@@ -53,13 +53,15 @@ This installer was built on Linux. Installing, starting and removing it were tes
 
 ## macOS
 
-This is a first version that has never been tried on a Mac, so there is no download. `packaging/macos/build.sh` builds it, into `build/macos`. It needs macOS 11 or newer.
+This is a first version that has never been tried on a Mac, so there is no download. `packaging/macos/build.sh` builds it, into `build/macos`. It needs macOS 12 or newer.
 
 1. Choose the file for your Mac: `arm64` for Apple's own processors (M1 and newer), `x64` for Intel. **Apple menu > About This Mac** tells you which one you have.
 2. Open the `.zip`, move `UniVPN.app` to your **Applications** folder and open it there.
 3. macOS says that it can't check UniVPN, because it isn't signed with an Apple account. Open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
 
-SSH tunnels and SOCKS5, HTTP and HTTPS proxies need nothing else. Shadowsocks needs `brew install shadowsocks-rust` from [Homebrew](https://brew.sh). All other VPN types can be saved, but not connected yet.
+SSH tunnels and SOCKS5, HTTP and HTTPS proxies need nothing else, and neither does WireGuard. OpenVPN needs `brew install openvpn` and Shadowsocks `brew install shadowsocks-rust`, both from [Homebrew](https://brew.sh). All other VPN types can be saved, but not connected yet.
+
+For the first WireGuard or OpenVPN connection after each start of UniVPN, macOS asks for the name and password of an administrator. There is no kill switch on macOS yet.
 
 UniVPN can't change the proxy setting of macOS yet. Set up your programs by hand, or enter the address in **System Settings > Network**, your connection, **Details > Proxies**. Remove it there when you disconnect.
 

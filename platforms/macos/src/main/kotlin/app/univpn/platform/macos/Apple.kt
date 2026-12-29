@@ -18,7 +18,8 @@ internal enum class AppleLibrary(private val path: String) {
     CORE_FOUNDATION("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"),
     SECURITY("/System/Library/Frameworks/Security.framework/Security"),
     SYSTEM_CONFIGURATION("/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration"),
-    OBJECTIVE_C("/usr/lib/libobjc.A.dylib");
+    OBJECTIVE_C("/usr/lib/libobjc.A.dylib"),
+    SYSTEM("/usr/lib/libSystem.B.dylib");
 
     /** Given as text: newer versions of macOS have no files at these places, and Java would look for one if it got a [java.nio.file.Path]. */
     private val symbols by lazy { SymbolLookup.libraryLookup(path, Arena.global()) }
@@ -43,6 +44,30 @@ internal class AppleFunction(private val library: AppleLibrary, private val name
 
     /** Apple's `Boolean` is one byte. */
     fun yes(vararg values: Any): Boolean = call(values) as Byte != 0.toByte()
+}
+
+/**
+ * A function of the C library that returns -1 when it fails, and then says why in `errno`. [fixed]: how many arguments it has
+ * before those whose number varies. On Apple's own processors these are handed over in another way.
+ */
+internal class SystemCall(private val what: String, private val name: String, private vararg val arguments: MemoryLayout, private val result: MemoryLayout = INT, private val fixed: Int? = null) {
+    private val handle by lazy {
+        val options = listOfNotNull(Linker.Option.captureCallState("errno"), fixed?.let(Linker.Option::firstVariadicArg))
+        Linker.nativeLinker().downcallHandle(AppleLibrary.SYSTEM.find(name), FunctionDescriptor.of(result, *arguments), *options.toTypedArray())
+    }
+
+    /** Throws [MacException] when it fails. */
+    operator fun invoke(vararg values: Any): Long = Arena.ofConfined().use { arena ->
+        val state = arena.allocate(STATE)
+        val answer = (handle.invokeWithArguments(listOf<Any>(state) + values) as Number).toLong()
+        if (answer == -1L) throw MacException(what, state.get(INT, ERROR))
+        answer
+    }
+
+    private companion object {
+        val STATE: MemoryLayout = Linker.Option.captureStateLayout()
+        val ERROR = STATE.byteOffset(MemoryLayout.PathElement.groupElement("errno"))
+    }
 }
 
 /** Thrown when macOS refuses something. [code] is its error number. */
@@ -121,37 +146,40 @@ internal class AppleValues : AutoCloseable {
         POOL_END(pool)
     }
 
-    private companion object {
-        /** kCFStringEncodingUTF8 and kCFNumberSInt64Type. */
-        const val UTF_8 = 0x08000100
-        const val WHOLE_NUMBER = 4L
+    companion object {
+        /** For what lives longer than the values of one question. */
+        fun release(value: MemorySegment) = RELEASE(value)
 
-        val CF = AppleLibrary.CORE_FOUNDATION
-        val RELEASE = AppleFunction(CF, "CFRelease", null, POINTER)
-        val KIND = AppleFunction(CF, "CFGetTypeID", LONG, POINTER)
-        val STRING = AppleFunction(CF, "CFStringCreateWithCharacters", POINTER, POINTER, POINTER, LONG)
-        val STRING_KIND = AppleFunction(CF, "CFStringGetTypeID", LONG)
-        val TEXT_SIZE = AppleFunction(CF, "CFStringGetLength", LONG, POINTER)
-        val TEXT_BYTES = AppleFunction(CF, "CFStringGetCString", BYTE, POINTER, POINTER, LONG, INT)
-        val DATA = AppleFunction(CF, "CFDataCreateWithBytesNoCopy", POINTER, POINTER, POINTER, LONG, POINTER)
-        val DATA_KIND = AppleFunction(CF, "CFDataGetTypeID", LONG)
-        val DATA_SIZE = AppleFunction(CF, "CFDataGetLength", LONG, POINTER)
-        val DATA_BYTES = AppleFunction(CF, "CFDataGetBytePtr", POINTER, POINTER)
-        val BOOLEAN_KIND = AppleFunction(CF, "CFBooleanGetTypeID", LONG)
-        val BOOLEAN_VALUE = AppleFunction(CF, "CFBooleanGetValue", BYTE, POINTER)
-        val NUMBER_KIND = AppleFunction(CF, "CFNumberGetTypeID", LONG)
-        val NUMBER_VALUE = AppleFunction(CF, "CFNumberGetValue", BYTE, POINTER, LONG, POINTER)
-        val ARRAY = AppleFunction(CF, "CFArrayCreate", POINTER, POINTER, POINTER, LONG, POINTER)
-        val ARRAY_KIND = AppleFunction(CF, "CFArrayGetTypeID", LONG)
-        val ARRAY_SIZE = AppleFunction(CF, "CFArrayGetCount", LONG, POINTER)
-        val ARRAY_ITEM = AppleFunction(CF, "CFArrayGetValueAtIndex", POINTER, POINTER, LONG)
-        val DICTIONARY = AppleFunction(CF, "CFDictionaryCreate", POINTER, POINTER, POINTER, POINTER, LONG, POINTER, POINTER)
-        val DICTIONARY_KIND = AppleFunction(CF, "CFDictionaryGetTypeID", LONG)
-        val DICTIONARY_SIZE = AppleFunction(CF, "CFDictionaryGetCount", LONG, POINTER)
-        val DICTIONARY_CONTENT = AppleFunction(CF, "CFDictionaryGetKeysAndValues", null, POINTER, POINTER, POINTER)
+        /** kCFStringEncodingUTF8 and kCFNumberSInt64Type. */
+        private const val UTF_8 = 0x08000100
+        private const val WHOLE_NUMBER = 4L
+
+        private val CF = AppleLibrary.CORE_FOUNDATION
+        private val RELEASE = AppleFunction(CF, "CFRelease", null, POINTER)
+        private val KIND = AppleFunction(CF, "CFGetTypeID", LONG, POINTER)
+        private val STRING = AppleFunction(CF, "CFStringCreateWithCharacters", POINTER, POINTER, POINTER, LONG)
+        private val STRING_KIND = AppleFunction(CF, "CFStringGetTypeID", LONG)
+        private val TEXT_SIZE = AppleFunction(CF, "CFStringGetLength", LONG, POINTER)
+        private val TEXT_BYTES = AppleFunction(CF, "CFStringGetCString", BYTE, POINTER, POINTER, LONG, INT)
+        private val DATA = AppleFunction(CF, "CFDataCreateWithBytesNoCopy", POINTER, POINTER, POINTER, LONG, POINTER)
+        private val DATA_KIND = AppleFunction(CF, "CFDataGetTypeID", LONG)
+        private val DATA_SIZE = AppleFunction(CF, "CFDataGetLength", LONG, POINTER)
+        private val DATA_BYTES = AppleFunction(CF, "CFDataGetBytePtr", POINTER, POINTER)
+        private val BOOLEAN_KIND = AppleFunction(CF, "CFBooleanGetTypeID", LONG)
+        private val BOOLEAN_VALUE = AppleFunction(CF, "CFBooleanGetValue", BYTE, POINTER)
+        private val NUMBER_KIND = AppleFunction(CF, "CFNumberGetTypeID", LONG)
+        private val NUMBER_VALUE = AppleFunction(CF, "CFNumberGetValue", BYTE, POINTER, LONG, POINTER)
+        private val ARRAY = AppleFunction(CF, "CFArrayCreate", POINTER, POINTER, POINTER, LONG, POINTER)
+        private val ARRAY_KIND = AppleFunction(CF, "CFArrayGetTypeID", LONG)
+        private val ARRAY_SIZE = AppleFunction(CF, "CFArrayGetCount", LONG, POINTER)
+        private val ARRAY_ITEM = AppleFunction(CF, "CFArrayGetValueAtIndex", POINTER, POINTER, LONG)
+        private val DICTIONARY = AppleFunction(CF, "CFDictionaryCreate", POINTER, POINTER, POINTER, POINTER, LONG, POINTER, POINTER)
+        private val DICTIONARY_KIND = AppleFunction(CF, "CFDictionaryGetTypeID", LONG)
+        private val DICTIONARY_SIZE = AppleFunction(CF, "CFDictionaryGetCount", LONG, POINTER)
+        private val DICTIONARY_CONTENT = AppleFunction(CF, "CFDictionaryGetKeysAndValues", null, POINTER, POINTER, POINTER)
 
         /** Apple's own code leaves temporary things in a pool. Threads of Java have none, so they would pile up. */
-        val POOL_START = AppleFunction(AppleLibrary.OBJECTIVE_C, "objc_autoreleasePoolPush", POINTER)
-        val POOL_END = AppleFunction(AppleLibrary.OBJECTIVE_C, "objc_autoreleasePoolPop", null, POINTER)
+        private val POOL_START = AppleFunction(AppleLibrary.OBJECTIVE_C, "objc_autoreleasePoolPush", POINTER)
+        private val POOL_END = AppleFunction(AppleLibrary.OBJECTIVE_C, "objc_autoreleasePoolPop", null, POINTER)
     }
 }

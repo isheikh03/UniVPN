@@ -144,9 +144,30 @@ A first version. **Nothing of it has run on a Mac yet.** The names and values be
 | Trusted certificates | The Keychain, only those that are trusted for websites |
 | Shadowsocks | `sslocal` from Homebrew or MacPorts. A small shell process ends it when UniVPN ends, also after a crash |
 | Proxy setting | Not changed yet, because macOS allows that only to administrators. The local proxy works, and UniVPN says how to enter it |
-| Administrator rights | Never needed |
+| WireGuard | The official `wireguard-go`, which comes with UniVPN. The helper sets it up through its control socket |
+| OpenVPN | The official program from Homebrew or MacPorts. It gets its settings and keys through its input, never in a file |
+| Administrator rights | Only for WireGuard and OpenVPN, see below |
 
-`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` would build and test all of it on GitHub's Macs, but has not run yet.
+### The helper
+
+Only an administrator may create a VPN on macOS. When a VPN needs it for the first time, UniVPN starts a second copy of itself with `AuthorizationExecuteWithPrivileges`, and macOS asks for the password. UniVPN never sees that password. Apple calls this function outdated, but its replacement only works for programs signed with a paid account.
+
+- **It stays ready until UniVPN ends**, so macOS asks once each time you use UniVPN. It ends its VPN when UniVPN ends or crashes.
+- **Only UniVPN can talk to it.** macOS makes the line between the two, and no other program can open it.
+- **It knows six orders:** start WireGuard, start OpenVPN, pass a line to OpenVPN, set the VPN's name servers, read the counters, stop. It checks everything in them again. No order can name a program or a file, and OpenVPN options that could run programs or read files are refused.
+
+What a VPN changes, and how it goes away:
+
+| Change | Taken back |
+|---|---|
+| Addresses and routes | They belong to the VPN's own interface (`utun`) and disappear with it, also after a crash. UniVPN never changes the route of your own network: it sends everything into the tunnel except the server's address |
+| OpenVPN's route to its server | The only route outside the tunnel. OpenVPN removes it, or the helper if OpenVPN had to be killed |
+| Name servers | An own entry in the dynamic store, next to those of your networks. macOS removes it when the helper ends, also after a crash |
+| A VPN whose helper was killed | It keeps running. The next helper ends it before it does anything else |
+
+IPv6 that a VPN doesn't carry is sent into the tunnel as well, where it ends.
+
+`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` builds and tests all of it on GitHub's Macs. `packaging/macos/vpn-lab.sh` connects real WireGuard and OpenVPN servers there. Neither has a result yet.
 
 ## System proxy
 

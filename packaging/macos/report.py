@@ -25,9 +25,9 @@ for file in sorted(root.rglob("test-results/**/TEST-*.xml")):
             note("error", short, f"{case.get('name')}\n{problem.text}")
         elif case.find("skipped") is not None:
             left.append(name)
-        elif short == "MacAppTest" or "real" in name:
+        elif short in ("MacAppTest", "MacVpnTest") or "real" in name:
             real.append(f"{name} ({case.get('time')} s)")
-    if short in ("MacAppTest", "MacPlatformTest"):
+    if short in ("MacAppTest", "MacPlatformTest", "MacVpnTest"):
         lines = (suite.findtext("system-out") or "").split("\n")
         note("notice", "What macOS answered", "\n".join(line for line in lines if not re.match(r"\d\d:\d\d", line)))
 note("notice", "Tests", f"{count} tests, {failed} failed, {len(left)} skipped\n\nRan against macOS:\n" + "\n".join(real) + "\n\nSkipped:\n" + "\n".join(left))

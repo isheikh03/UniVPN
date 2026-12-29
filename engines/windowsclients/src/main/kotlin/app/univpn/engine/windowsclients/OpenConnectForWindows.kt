@@ -18,6 +18,7 @@ import app.univpn.engine.EngineEvent
 import app.univpn.engine.EngineFeature
 import app.univpn.engine.Guard
 import app.univpn.engine.VpnEngine
+import app.univpn.engine.clients.SilenceMeter
 import app.univpn.engine.collect
 import app.univpn.engine.openconnect.FortiGate
 import app.univpn.engine.openconnect.GatewaySignIn

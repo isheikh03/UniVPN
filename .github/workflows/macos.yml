@@ -55,6 +55,9 @@ jobs:
       - name: Install, start and end UniVPN
         if: always()
         run: packaging/macos/test.sh
+      - name: Connect real VPNs
+        if: always()
+        run: packaging/macos/vpn-lab.sh
       - name: Make the disk images
         run: packaging/macos/dmg.sh
       - name: Show the results on the page of the run

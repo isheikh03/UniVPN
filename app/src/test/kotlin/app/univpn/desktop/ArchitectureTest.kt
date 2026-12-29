@@ -22,10 +22,12 @@ class ArchitectureTest {
         "platforms/linux" to setOf(":core:platform-spi"),
         "platforms/macos" to setOf(":core:platform-spi"),
         "platforms/windows" to setOf(":core:platform-spi"),
+        "engines/clients" to setOf(":core:engine-spi", ":core:platform-spi"),
+        "engines/macclients" to setOf(":core:engine-spi", ":engines:clients", ":platforms:macos"),
         "engines/networkmanager" to setOf(":core:engine-spi", ":engines:openconnect", ":platforms:linux"),
         "engines/openconnect" to setOf(":core:engine-spi", ":core:platform-spi"),
         "engines/remoteaccess" to setOf(":core:engine-spi", ":platforms:windows"),
-        "engines/windowsclients" to setOf(":core:engine-spi", ":engines:openconnect", ":platforms:windows"),
+        "engines/windowsclients" to setOf(":core:engine-spi", ":engines:clients", ":engines:openconnect", ":platforms:windows"),
         "engines/proxy" to setOf(":core:engine-spi", ":core:platform-spi"),
     )
 

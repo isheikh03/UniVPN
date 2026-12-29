@@ -26,19 +26,19 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** A network interface as programs see it. [addresses] have their prefix, and leave out those that only work on one cable. */
-internal data class Link(val name: String, val up: Boolean, val addresses: List<String>)
+data class Link(val name: String, val up: Boolean, val addresses: List<String>)
 
 /** Reads what macOS knows about the network, and changes nothing. */
-internal object MacNetwork {
+object MacNetwork {
     /** The tables in which macOS keeps the current state and the settings of the network, by their names. */
-    fun tables(): Map<String, Map<*, *>> = AppleValues().use { apple ->
+    internal fun tables(): Map<String, Map<*, *>> = AppleValues().use { apple ->
         val found = apple.own(TABLES.pointer(MemorySegment.NULL, MemorySegment.NULL, apple.of(PATTERNS)))
         val all = apple.read(found) as? Map<*, *> ?: throw MacException("Reading the network state", LAST_ERROR.int())
         all.entries.mapNotNull { (name, table) -> (table as? Map<*, *>)?.let { name as String to it } }.toMap()
     }
 
     /** Which hardware an interface is, in Apple's words, such as "Ethernet" for `en0`. */
-    fun hardware(): Map<String, String> = AppleValues().use { apple ->
+    internal fun hardware(): Map<String, String> = AppleValues().use { apple ->
         val all = apple.own(INTERFACES.pointer())
         if (all.address() == 0L) return emptyMap()
         apple.items(all).mapNotNull { one -> (apple.read(NAME.pointer(one)) as? String)?.let { name -> (apple.read(TYPE.pointer(one)) as? String)?.let { name to it } } }.toMap()
@@ -67,8 +67,10 @@ internal object MacNetwork {
 /** Looks at the network every few seconds, which costs next to nothing. */
 class MacNetworkMonitor internal constructor(
     private val tables: () -> Map<String, Map<*, *>>, private val links: () -> List<Link>, private val hardware: () -> Map<String, String>, private val pause: Duration,
+    private val own: () -> String?,
 ) : NetworkMonitor {
-    constructor() : this(MacNetwork::tables, MacNetwork::links, MacNetwork::hardware, 3.seconds)
+    /** [own] is the name of the interface that UniVPN's own VPN uses now, if there is one. */
+    constructor(own: () -> String? = { null }) : this(MacNetwork::tables, MacNetwork::links, MacNetwork::hardware, 3.seconds, own)
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -81,7 +83,7 @@ class MacNetworkMonitor internal constructor(
                     val links = links()
                     val names = links.map { it.name }.toSet()
                     val hardware = known?.takeIf { it.first == names } ?: (names to hardware()).also { known = it }
-                    NetworkStatus.Available(snapshot(tables(), links, hardware.second))
+                    NetworkStatus.Available(snapshot(tables(), links, hardware.second, own()))
                 } catch (e: MacException) {
                     log.warn("{}", e.message)
                     NetworkStatus.Unavailable("macOS doesn't answer questions about the network")
@@ -99,7 +101,7 @@ class MacNetworkMonitor internal constructor(
         private const val STATE = "State:/Network/Service/"
         private const val GLOBAL = "State:/Network/Global/"
 
-        fun snapshot(tables: Map<String, Map<*, *>>, links: List<Link>, hardware: Map<String, String>): NetworkSnapshot {
+        fun snapshot(tables: Map<String, Map<*, *>>, links: List<Link>, hardware: Map<String, String>, own: String? = null): NetworkSnapshot {
             /** The interface and router of each running service, for both kinds of address. */
             val running = tables.filterKeys { it.startsWith(STATE) && (it.endsWith("/IPv4") || it.endsWith("/IPv6")) }
                 .map { (name, table) -> Running(name.removePrefix(STATE).substringBefore('/'), table["InterfaceName"] as? String, table["Router"] as? String) }
@@ -127,8 +129,7 @@ class MacNetworkMonitor internal constructor(
                     else -> Connectivity.UNKNOWN
                 },
                 primary, devices, dns(tables, running, devices, primary, main?.get("PrimaryService") as? String), vpns,
-                // UniVPN has no tunnels of its own on macOS yet.
-                foreignTunnels = devices.filter { it.kind == DeviceKind.TUNNEL && it.state == DeviceState.CONNECTED && it.name !in fromSettings }.map { it.name },
+                foreignTunnels = devices.filter { it.kind == DeviceKind.TUNNEL && it.state == DeviceState.CONNECTED && it.name != own && it.name !in fromSettings }.map { it.name },
             )
         }
 
@@ -141,7 +142,7 @@ class MacNetworkMonitor internal constructor(
             }
             val others = tables.filterKeys { it.startsWith(STATE) && it.endsWith("/DNS") }.mapNotNull { (name, table) ->
                 val service = name.removePrefix(STATE).substringBefore('/')
-                if (service == primaryService) null else servers(table, running.firstOrNull { it.service == service }?.device)
+                if (service == primaryService) null else servers(table, running.firstOrNull { it.service == service }?.device ?: table["InterfaceName"] as? String)
             }
             return listOfNotNull(tables["${GLOBAL}DNS"]?.let { servers(it, primary?.name) }) + others
         }

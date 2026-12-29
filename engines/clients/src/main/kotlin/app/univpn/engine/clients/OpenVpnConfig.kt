@@ -1,18 +1,22 @@
-package app.univpn.engine.windowsclients
+package app.univpn.engine.clients
 
 import app.univpn.domain.FieldKeys
 import app.univpn.domain.NetworkOptions
 import app.univpn.domain.NetworkSyntax
 import app.univpn.domain.OpenVpnSyntax
+import app.univpn.domain.PromptField
 import app.univpn.domain.SecretName
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.network
 import app.univpn.engine.Guard
 
-internal data class Challenge(val question: String, val visible: Boolean)
+data class Challenge(val question: String, val visible: Boolean)
 
-/** What the official OpenVPN gets to read. The importer has already left out everything that could run programs. [guard]: names can't be looked up any more. */
-internal class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? = null) {
+/**
+ * What the official OpenVPN gets to read. The importer has already left out everything that could run programs.
+ * [guard]: names can't be looked up any more. [windows]: OpenVPN knows some options only there.
+ */
+class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? = null, private val windows: Boolean = true) {
     private val document = OpenVpnSyntax.parse(profile.config.orEmpty())
     private fun first(name: String) = document.directives.firstOrNull { it[0] == name }?.drop(1)
     private fun has(name: String) = first(name) != null
@@ -22,6 +26,13 @@ internal class OpenVpnConfig(private val profile: VpnProfile, private val guard:
     val needsPassword = has("auth-user-pass")
     val needsPassphrase = profile.options[FieldKeys.OVPN_KEY_ENCRYPTED] == "true"
     val challenge = first("static-challenge")?.takeIf { needsPassword }?.let { Challenge(it.firstOrNull() ?: "Verification code", it.getOrNull(1) == "1") }
+
+    /** What to ask the user for, unless it is saved. */
+    val questions: List<PromptField> = buildList {
+        if (needsPassword) add(PromptField(SecretName.PASSWORD, "Password"))
+        if (needsPassphrase) add(PromptField(SecretName.KEY_PASSPHRASE, "Key passphrase"))
+        challenge?.let { add(PromptField(OpenVpnSession.CHALLENGE, it.question, it.visible, oneTime = true)) }
+    }
 
     /** How many servers to try before giving up. */
     val servers = (document.directives + document.connections.flatten()).count { it[0] == "remote" }.coerceAtLeast(1)
@@ -42,6 +53,7 @@ internal class OpenVpnConfig(private val profile: VpnProfile, private val guard:
         if (needsPassword && profile.username.isNullOrBlank()) add("Enter a username for this profile.")
         if ("cert" in document.blocks && "key" !in keys) add("The private key of this profile is missing. Import the file again.")
         if (!needsPassword && "cert" !in document.blocks && "pkcs12" !in keys) add("The file has neither a certificate nor a username to sign in with.")
+        if (!windows && (first("dev-type") ?: first("dev"))?.firstOrNull().orEmpty().startsWith("tap")) add("This file is for a VPN that connects like a network cable (\"tap\"), which macOS doesn't support. Ask your administrator for one with \"dev tun\".")
         if (SecretName.openVpn("secret") in profile.secrets) add("This file uses a static key, which current OpenVPN versions no longer support.")
     }
 
@@ -63,13 +75,16 @@ internal class OpenVpnConfig(private val profile: VpnProfile, private val guard:
             block.forEach { line(*pinned(it).toTypedArray()) }
             appendLine("</connection>")
         }
-        document.blocks.forEach { (tag, text) -> section(tag, text) }
+        document.blocks.forEach { (tag, text) -> section(tag, if (windows) text else bare(text)) }
     }
 
     /** The keys, by the name of their section. Notes around them are left out, as OpenVPN's service takes only a short text. */
     fun secretText(secrets: Map<String, String>): String = buildString {
-        secrets.forEach { (tag, text) -> section(tag, PEM.findAll(text).joinToString("\n") { it.value }.ifEmpty { text }) }
+        secrets.forEach { (tag, text) -> section(tag, bare(text)) }
     }
+
+    /** Without the notes that some programs write around certificates and keys. */
+    private fun bare(text: String) = PEM.findAll(text).joinToString("\n") { it.value }.ifEmpty { text }
 
     private fun StringBuilder.section(tag: String, text: String) {
         appendLine("<$tag>")
@@ -118,7 +133,7 @@ internal class OpenVpnConfig(private val profile: VpnProfile, private val guard:
             ignore("dns ")
             options.dns.forEach { add(listOf("dhcp-option", if (':' in it) "DNS6" else "DNS", it)) }
             // Windows asks the name servers of every network, unless it is told not to.
-            if (options.allTraffic) add(listOf("block-outside-dns"))
+            if (options.allTraffic && windows) add(listOf("block-outside-dns"))
         }
     }
 

@@ -37,7 +37,7 @@ class MacPlatformProbe(private val version: String? = System.getProperty("os.ver
         )
     }
 
-    /** UniVPN can't use the VPN parts of macOS yet, so it says nothing about them. */
+    /** UniVPN doesn't use the VPN parts of macOS, so it says nothing about them. */
     override suspend fun vpnSupport(): List<SystemCheck> = emptyList()
 
     override suspend fun waysOut() = withContext(Dispatchers.IO) { WaysOut(wayOut("1.1.1.1"), wayOut("2606:4700:4700::1111")) }
@@ -53,8 +53,8 @@ class MacPlatformProbe(private val version: String? = System.getProperty("os.ver
     }
 
     private companion object {
-        /** Java and the graphics library need at least this one. */
-        const val OLDEST = 11
+        /** The WireGuard that comes with UniVPN needs at least this one. The same is in packaging/macos/Info.plist. */
+        const val OLDEST = 12
     }
 }
 

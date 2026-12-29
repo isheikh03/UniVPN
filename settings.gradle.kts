@@ -31,6 +31,8 @@ include(
     ":platforms:linux",
     ":platforms:macos",
     ":platforms:windows",
+    ":engines:clients",
+    ":engines:macclients",
     ":engines:networkmanager",
     ":engines:openconnect",
     ":engines:proxy",

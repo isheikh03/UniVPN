@@ -2,6 +2,7 @@ package app.univpn.application.importing
 
 import app.univpn.domain.FieldKeys
 import app.univpn.domain.NetworkSyntax
+import app.univpn.domain.OpenVpnDirectives
 import app.univpn.domain.OpenVpnSyntax
 import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue

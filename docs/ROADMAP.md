@@ -30,9 +30,10 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 | Step | Content | Status |
 |---|---|---|
 | 1 | The app itself, Keychain, network status, menu bar, start at sign-in, SSH tunnels, proxies, Shadowsocks, `UniVPN.app` for both kinds of Mac | Written, not tested at all. It has never run on a Mac |
-| 2 | The proxy setting of macOS | Open. Needs an administrator's permission |
-| 3 | OpenVPN, WireGuard and the company VPNs | Open. Needs a decision, see below |
-| 4 | Kill switch | Open. Depends on step 3 |
+| 2 | The proxy setting of macOS | Open. Can use the helper of step 3 |
+| 3 | WireGuard and OpenVPN, with a helper that has administrator rights | Written, not tested at all |
+| 4 | AnyConnect and Fortinet with OpenConnect, then IKEv2 and L2TP | Open. Can use the helper of step 3 |
+| 5 | Kill switch | Open. Can use the helper of step 3 |
 
 ## Before a public release
 
@@ -48,7 +49,7 @@ These need a decision, an account or another person:
 
 ## Open decisions
 
-- **How VPNs connect on macOS.** Either with a Network Extension, which is Apple's own way, needs the paid account and a part written in Swift, or with the official programs and a helper that has administrator rights, as on Windows.
+- **How VPNs connect on macOS.** For now with the official programs and a helper that has administrator rights, as on Windows, because that needs no Apple account. Apple's own way is a Network Extension. It needs the paid account and a part written in Swift, and would make the helper unnecessary.
 - **Order of phases.** The specification puts SSH and proxies before OpenVPN and WireGuard. They were swapped, because OpenVPN and WireGuard are the main use and share the NetworkManager work.
 - **License of UniVPN.** Closed source is assumed. This affects which programs can be bundled.
 - **OpenConnect in the Windows installer.** See [its licences](VPN_ENGINE_INTEGRATION.md#openconnect-for-windows). The published installer doesn't contain it.

@@ -7,6 +7,10 @@ import app.univpn.desktop.model.Destination
 import app.univpn.engine.Guard
 import app.univpn.engine.KillSwitch
 import app.univpn.engine.KillSwitchException
+import app.univpn.engine.macclients.MacHelper
+import app.univpn.engine.macclients.OpenVpnForMac
+import app.univpn.engine.macclients.VpnHelper
+import app.univpn.engine.macclients.WireGuardForMac
 import app.univpn.engine.networkmanager.OpenConnectEngine
 import app.univpn.engine.networkmanager.OpenVpnEngine
 import app.univpn.engine.networkmanager.PluginEngine
@@ -176,14 +180,15 @@ object WindowsHost : HostSystem {
     }
 }
 
-/** SSH and proxies need nothing from macOS, and Shadowsocks uses its official program. The VPN types follow. */
+/** SSH and proxies need nothing from macOS. OpenVPN, WireGuard and Shadowsocks use their official programs. The other VPN types follow. */
 object MacHost : HostSystem {
     override val paths get() = AppPaths.forMac()
     override val vaultName = "the macOS Keychain"
     override val trayName = "the menu bar"
     override val quitKeys = "\u2318Q"
-    override val state = "This is a first version for macOS that hasn't been tested on a Mac. It is made for SSH tunnels, SOCKS5, HTTP and HTTPS proxies and Shadowsocks. All other VPN types can be saved, but not connected yet."
+    override val state = "This is a first version for macOS that hasn't been tested on a Mac. It is made for WireGuard, OpenVPN, SSH tunnels, SOCKS5, HTTP and HTTPS proxies and Shadowsocks. All other VPN types can be saved, but not connected yet."
     override fun openRunning() = SecondStart.request(paths.data)
+    override fun singleStep(arguments: List<String>) = if (arguments.firstOrNull() == VpnHelper.OPTION) VpnHelper.run(HostSystem.launcher()?.let(Path::of)) else null
 
     override fun fitIn(open: (Destination?) -> Unit, quit: () -> Unit) {
         AppNap.prevent()
@@ -197,15 +202,24 @@ object MacHost : HostSystem {
 
     override fun module(paths: AppPaths): Module = module {
         val data = paths.data
+        val launcher = HostSystem.launcher()?.let(Path::of)
+        val helper = MacHelper(launcher)
         single<SecretVault> { KeychainVault() }
         single<PlatformProbe> { MacPlatformProbe() }
         single<SystemThemeSource> { MacThemeSource() }
-        single<NetworkMonitor> { MacNetworkMonitor() }
+        single<NetworkMonitor> { MacNetworkMonitor(helper::device) }
         single<DesktopShell> { AwtShell(data, clickOpens = false) }
         single<SystemProxy> { MacProxy }
-        single { EngineRegistry(listOf(SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()), ShadowsocksEngine(get(), MacShadowsocks(data)))) }
+        single {
+            EngineRegistry(
+                listOf(
+                    WireGuardForMac(helper, launcher?.resolveSibling("wireguard-go"), get()), OpenVpnForMac(helper, get()),
+                    SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()), ShadowsocksEngine(get(), MacShadowsocks(data)),
+                ),
+            )
+        }
         single<KillSwitch> { NoKillSwitch }
-        single<AutostartManager> { MacAutostart(HostSystem.launcher()?.let(Path::of)) }
+        single<AutostartManager> { MacAutostart(launcher) }
     }
 }
 

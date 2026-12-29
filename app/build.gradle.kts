@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":platforms:linux"))
     implementation(project(":platforms:macos"))
     implementation(project(":platforms:windows"))
+    implementation(project(":engines:macclients"))
     implementation(project(":engines:networkmanager"))
     implementation(project(":engines:proxy"))
     implementation(project(":engines:remoteaccess"))

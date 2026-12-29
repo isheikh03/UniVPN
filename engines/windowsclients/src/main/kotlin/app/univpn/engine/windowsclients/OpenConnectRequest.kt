@@ -1,5 +1,6 @@
 package app.univpn.engine.windowsclients
 
+import app.univpn.engine.clients.Block
 import app.univpn.platform.windows.AdapterPlan
 import java.net.InetAddress
 

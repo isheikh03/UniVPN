@@ -1,6 +1,7 @@
 package app.univpn.engine.windowsclients
 
 import app.univpn.engine.EndReason
+import app.univpn.engine.clients.Block
 import app.univpn.platform.windows.AdapterPlan
 import app.univpn.platform.windows.WindowsException
 import org.junit.jupiter.api.condition.DisabledOnOs

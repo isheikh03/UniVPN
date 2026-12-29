@@ -162,15 +162,6 @@ class WireGuardForWindowsTest {
     }
 
     @Test
-    fun `taking a network out leaves exactly the rest`() {
-        val all = Block.of("0.0.0.0/0").without(Block.of("192.168.1.0/24"))
-        assertEquals(24, all.size)
-        assertFalse(all.any { it.toString() == "192.168.1.0/24" })
-        assertEquals(emptyList(), Block.of("10.1.0.0/16").without(Block.of("10.0.0.0/8")))
-        assertEquals(listOf(Block.of("10.1.0.0/16")), Block.of("10.1.0.0/16").without(Block.of("fd00::/8")))
-    }
-
-    @Test
     fun `every account has its own tunnel, and the step with rights takes nothing else`() {
         val account = "S-1-5-21-1-2-3-1001"
         assertTrue(Regex("UniVPN-[0-9a-f]{8}").matches(WireGuardService.tunnel(account)))

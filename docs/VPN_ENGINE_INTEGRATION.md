@@ -165,6 +165,22 @@ The newest official one is from June 2024, and a program that is years behind sh
 
 It runs as a separate, unchanged program, and all licence texts are in `openconnect/licences`. Whoever publishes such an installer must also offer the source code, for example as files next to the installer. This is the reading of the author of the code, not legal advice.
 
+## macOS
+
+**Written from the published source code of macOS, OpenVPN and WireGuard, and not yet run on a Mac.** SSH, proxies and Shadowsocks work as described above.
+
+| Type | Engine | Needs |
+|---|---|---|
+| WireGuard | The official `wireguard-go` | Nothing. `packaging/macos/build.sh` builds it from its source, and it comes with UniVPN together with its licenses (MIT, and BSD for the parts of Go) |
+| OpenVPN | The official OpenVPN | `brew install openvpn`, or MacPorts. UniVPN doesn't include it |
+
+Both run with administrator rights, through [a helper](PLATFORM_INTEGRATION.md#the-helper) that macOS asks for.
+
+- **WireGuard:** `Connected` needs a handshake, which only succeeds when the server accepts the keys. The VPN's name servers are set after that. The tunnel gets the profile's networks without the server's own address, so a change of Wi-Fi doesn't need new routes.
+- **OpenVPN:** the same session as on Windows (`:engines:clients`). OpenVPN sets its addresses and routes itself. Name servers come from what the server sends, and UniVPN sets them. The script for name servers that newer versions of OpenVPN bring along is turned off. Profiles with `dev tap` are refused, because macOS has no such interface.
+- **Name servers:** a VPN for all traffic answers for all names. One for some networks answers only for the domains that its server names, or for all names if it names none.
+- **Not there yet:** AnyConnect, Fortinet, IKEv2, L2TP, SSTP and the kill switch.
+
 ## Rules for adapters
 
 1. GPL programs such as OpenVPN run as separate processes. They are not linked or bundled without a license review.

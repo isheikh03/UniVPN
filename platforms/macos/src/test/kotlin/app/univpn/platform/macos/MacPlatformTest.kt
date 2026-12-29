@@ -81,7 +81,7 @@ class MacPlatformTest {
         var asked = 0
         var round = 0
         val monitor = MacNetworkMonitor(
-            { if (++round == 2) throw MacException("Reading", 1002) else home }, { if (round < 4) links else links.take(1) }, { asked++; hardware }, 1.milliseconds,
+            { if (++round == 2) throw MacException("Reading", 1002) else home }, { if (round < 4) links else links.take(1) }, { asked++; hardware }, 1.milliseconds, { null },
         )
         val seen = monitor.status().take(3).toList()
         assertIs<NetworkStatus.Unavailable>(seen[1])
@@ -115,7 +115,7 @@ class MacPlatformTest {
 
     @Test
     fun `an old macOS is pointed out`() = runTest {
-        assertEquals(listOf(CheckStatus.ATTENTION, CheckStatus.OK, CheckStatus.OK), listOf("10.15.7", "11.0", "26.1").map { MacPlatformProbe(it).checks().single().status })
+        assertEquals(listOf(CheckStatus.ATTENTION, CheckStatus.OK, CheckStatus.OK), listOf("11.7.10", "12.0", "26.1").map { MacPlatformProbe(it).checks().single().status })
     }
 
     /** With items of its own, which it removes again. */

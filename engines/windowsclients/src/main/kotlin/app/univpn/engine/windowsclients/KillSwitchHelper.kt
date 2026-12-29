@@ -1,6 +1,7 @@
 package app.univpn.engine.windowsclients
 
 import app.univpn.domain.NetworkSyntax
+import app.univpn.engine.clients.Block
 import app.univpn.platform.DeviceKind
 import app.univpn.platform.DeviceState
 import app.univpn.platform.windows.Adapter
