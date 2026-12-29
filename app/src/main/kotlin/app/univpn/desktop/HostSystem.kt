@@ -12,8 +12,10 @@ import app.univpn.engine.networkmanager.PluginEngine
 import app.univpn.engine.networkmanager.RouteGuard
 import app.univpn.engine.networkmanager.WireGuardEngine
 import app.univpn.engine.proxy.ProxyEngine
+import app.univpn.engine.proxy.LinuxShadowsocks
 import app.univpn.engine.proxy.ShadowsocksEngine
 import app.univpn.engine.proxy.SshEngine
+import app.univpn.engine.proxy.WindowsShadowsocks
 import app.univpn.platform.AutostartManager
 import app.univpn.platform.DesktopShell
 import app.univpn.platform.NetworkMonitor
@@ -27,7 +29,12 @@ import app.univpn.platform.linux.PortalThemeSource
 import app.univpn.platform.linux.SessionDesktop
 import app.univpn.platform.linux.XdgAutostart
 import app.univpn.engine.remoteaccess.RemoteAccessEngine
+import app.univpn.engine.windowsclients.OpenVpnForWindows
+import app.univpn.engine.windowsclients.OpenVpnService
+import app.univpn.engine.windowsclients.WireGuardForWindows
+import app.univpn.engine.windowsclients.WireGuardService
 import app.univpn.platform.windows.Adapters
+import app.univpn.platform.windows.ChildProcesses
 import app.univpn.platform.windows.WindowsAutostart
 import app.univpn.platform.windows.WindowsNetworkMonitor
 import app.univpn.platform.windows.WindowsPlatformProbe
@@ -35,6 +42,7 @@ import app.univpn.platform.windows.WindowsRemoteAccess
 import app.univpn.platform.windows.WindowsThemeSource
 import app.univpn.security.CredentialManagerVault
 import app.univpn.security.SecretServiceVault
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +59,9 @@ interface HostSystem {
 
     /** Asks the copy that already runs to show its window. False when it doesn't answer. */
     fun openRunning(): Boolean
+
+    /** A single step with administrator rights, if UniVPN was started for one. Null for an ordinary start, or else the result of the program. */
+    fun privilegedStep(arguments: List<String>): Int? = null
 
     /** Where passwords are kept, in words that users of this system know, to use after "in" or "from". */
     val vaultName: String
@@ -92,7 +103,7 @@ object LinuxHost : HostSystem {
             EngineRegistry(
                 listOf(
                     WireGuardEngine(get()), OpenVpnEngine(get()), OpenConnectEngine(get(), data.resolve("trusted_servers")),
-                    SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()), ShadowsocksEngine(get()),
+                    SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()), ShadowsocksEngine(get(), LinuxShadowsocks()),
                 ) + PluginEngine.all(get()),
             )
         }
@@ -102,12 +113,13 @@ object LinuxHost : HostSystem {
     }
 }
 
-/** Windows has a VPN client of its own for some types, and SSH and proxies need nothing from it. The others have no engine for Windows yet. */
+/** Windows has a VPN client of its own for some types, and SSH and proxies need nothing from it. OpenVPN, WireGuard and Shadowsocks use their official programs. */
 object WindowsHost : HostSystem {
     override val paths get() = AppPaths.forWindows()
     override val vaultName = "Windows Credential Manager"
-    override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. IKEv2, L2TP and SSTP are still being tested and can fail. The other VPN types can be saved, but not connected yet."
+    override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. IKEv2, L2TP, SSTP, OpenVPN, WireGuard and Shadowsocks are still being tested and can fail. IPsec with a group name, AnyConnect and Fortinet can be saved, but not connected yet."
     override fun openRunning() = SecondStart.request(paths.data)
+    override fun privilegedStep(arguments: List<String>) = if (arguments.firstOrNull() == WireGuardService.OPTION) WireGuardService.run(arguments.drop(1)) else null
 
     override fun module(paths: AppPaths): Module = module {
         val data = paths.data
@@ -120,13 +132,21 @@ object WindowsHost : HostSystem {
         single {
             EngineRegistry(
                 RemoteAccessEngine.all(WindowsRemoteAccess(data.resolve("connections.pbk")), get(), Adapters::read) +
-                    listOf(SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get())),
+                    listOf(
+                        WireGuardForWindows(WireGuardService(HostSystem.launcher()?.let(Path::of), data), get(), Adapters::read),
+                        OpenVpnForWindows(OpenVpnService(), data, get(), Adapters::read),
+                        SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()),
+                        ShadowsocksEngine(get(), WindowsShadowsocks(programs(data), data, adopt = ChildProcesses::adopt)),
+                    ),
             )
         }
         single<KillSwitch> { NoKillSwitch }
         single<AutostartManager> { WindowsAutostart(HostSystem.launcher()?.let(Path::of)) }
     }
 }
+
+/** For programs that have no installer. It exists from the start, so that users find it when they are told to put something there. */
+private fun programs(data: Path): Path = data.resolve("programs").also(Files::createDirectories)
 
 /** The user points their programs to the proxy themself. */
 internal object ManualProxy : SystemProxy {

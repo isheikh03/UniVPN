@@ -134,6 +134,22 @@ These are not network interfaces. UniVPN opens one port on `127.0.0.1` that spea
 
 UniVPN runs one connection at a time, whether VPN, SSH or proxy. A proxy or SSH tunnel can run next to a VPN that was started elsewhere, and then uses it. Two proxies would need different local ports. Running several at once is not planned for the first release.
 
+## Windows
+
+| Protocol | Route | Needs |
+|---|---|---|
+| IKEv2, L2TP, SSTP | The VPN client of Windows, through its Remote Access API | Nothing |
+| OpenVPN | The service of the official OpenVPN, controlled through OpenVPN's management interface | OpenVPN Community |
+| WireGuard | The tunnel service of the official WireGuard for Windows | WireGuard for Windows |
+| Shadowsocks | Separate program | `sslocal.exe` |
+| SSH, proxies | Built in | Nothing |
+| IPsec with a group, AnyConnect, Fortinet | None yet | |
+
+- **OpenVPN:** `Connected` needs OpenVPN's own message and an adapter in Windows with the VPN's address. The service never closes OpenVPN's input, so the settings end with Ctrl+Z, which Windows programs take as the end of a text.
+- **WireGuard:** `Connected` needs an answer from the server. The driver counts handshakes as received data of the adapter, which every account can read. A server for all traffic (`0.0.0.0/0`) makes WireGuard for Windows block everything else, also the local network. UniVPN says so, and writes two halves instead when the profile has exceptions.
+- **AnyConnect and Fortinet:** the newest official OpenConnect for Windows is from June 2024. UniVPN doesn't use it, as a program that is years behind shouldn't handle company sign-ins.
+- **Tested so far:** see the [roadmap](ROADMAP.md#windows-step-by-step).
+
 ## Rules for adapters
 
 1. GPL programs such as OpenVPN run as separate processes. They are not linked or bundled without a license review.

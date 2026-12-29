@@ -6,6 +6,7 @@ import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue
 import app.univpn.domain.VpnProtocol
 import app.univpn.engine.proxy.ProxyEngine
+import app.univpn.engine.proxy.LinuxShadowsocks
 import app.univpn.engine.proxy.ShadowsocksEngine
 import app.univpn.engine.proxy.SshEngine
 import app.univpn.platform.SystemProxy
@@ -50,7 +51,7 @@ class LiveProxyTest {
     fun start() {
         live = LiveApp(
             dir, server.out, "10.213.79.", SshEngine(NoSystemProxy, dir.resolve("known_hosts"), emptyList()), ProxyEngine(NoSystemProxy),
-            ShadowsocksEngine(NoSystemProxy, listOf(System.getenv("UNIVPN_SHADOWSOCKS_CLIENT")?.let(Path::of) ?: server.out.resolve("bin"))),
+            ShadowsocksEngine(NoSystemProxy, LinuxShadowsocks(listOf(System.getenv("UNIVPN_SHADOWSOCKS_CLIENT")?.let(Path::of) ?: server.out.resolve("bin")))),
         )
     }
 

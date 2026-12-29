@@ -11,56 +11,40 @@ import app.univpn.platform.RuntimeFiles
 import app.univpn.platform.SystemProxy
 import java.io.IOException
 import java.net.ServerSocket
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
  * Runs an installed Shadowsocks client as a separate program and forwards connections to it.
- * The password reaches it through a private file, never through its command line.
+ * The password never gets into its command line.
  */
-class ShadowsocksEngine(
-    systemProxy: SystemProxy,
-    private val folders: List<Path> = System.getenv("PATH").orEmpty().split(':').filter { it.startsWith("/") }.map(Path::of),
-    private val runtime: Path? = System.getenv("XDG_RUNTIME_DIR")?.let(Path::of),
-    tick: Duration = TICK,
-) : TunnelEngine(systemProxy, tick) {
+class ShadowsocksEngine(systemProxy: SystemProxy, private val clients: ShadowsocksClients, tick: Duration = TICK) : TunnelEngine(systemProxy, tick) {
     override val id = "shadowsocks"
     override val displayName = "Shadowsocks"
     override val protocols = setOf(VpnProtocol.SHADOWSOCKS)
 
-    /** `sslocal` is shadowsocks-rust, `ss-local` is shadowsocks-libev. */
-    private fun program(): Path? = listOf("sslocal", "ss-local").firstNotNullOfOrNull { name -> folders.map { it.resolve(name) }.firstOrNull(Files::isExecutable) }
-
-    override suspend fun checkAvailability(): EngineAvailability =
-        if (program() != null) EngineAvailability.Available(null)
-        else EngineAvailability.Missing("Shadowsocks isn't installed", "Install the package shadowsocks-libev, or shadowsocks-rust if your distribution has it.", installable = true)
+    override suspend fun checkAvailability(): EngineAvailability = if (clients.program() != null) EngineAvailability.Available(null) else clients.missing
 
     override fun validate(profile: VpnProfile): List<String> = super.validate(profile) + buildList {
-        if (!RuntimeFiles(runtime).isAvailable) add("Your session has no private runtime folder (XDG_RUNTIME_DIR), which UniVPN needs to hand over the password safely.")
+        clients.problem?.let(::add)
         if (endpoint(profile.options[FieldKeys.SHADOWSOCKS_TEST]) == null) add("Enter a test address, such as example.com:80.")
-        if (profile.options[FieldKeys.SHADOWSOCKS_CIPHER].orEmpty().startsWith("2022-") && program()?.fileName?.toString() == "ss-local") {
+        if (profile.options[FieldKeys.SHADOWSOCKS_CIPHER].orEmpty().startsWith("2022-") && clients.program()?.fileName?.toString() == "ss-local") {
             add("This encryption needs shadowsocks-rust. The installed shadowsocks-libev doesn't support it.")
         }
     }
 
     override suspend fun open(profile: VpnProfile, credentials: CredentialSource): Upstream {
         val server = checkNotNull(profile.server)
-        val program = checkNotNull(program())
+        val program = checkNotNull(clients.program())
         val password = credentials.password()
         val port = ServerSocket(0, 1, LocalProxy.LOOPBACK).use { it.localPort }
-        val files = RuntimeFiles(runtime)
+        val files = RuntimeFiles(clients.runtime)
         try {
-            val config = """{"server":${json(server.host)},"server_port":${server.port},"local_address":"127.0.0.1","local_port":$port,""" +
-                """"method":${json(profile.options.getValue(FieldKeys.SHADOWSOCKS_CIPHER))},"password":${json(String(password))},"timeout":300}"""
-            val file = files.write("shadowsocks.json", config.toByteArray())
-            // The shell stops the client when UniVPN closes its input or disappears.
-            val process = ProcessBuilder("/bin/sh", "-c", GUARD, "sh", "$program", "-c", "$file")
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-            val upstream = ShadowsocksServer(process, port, checkNotNull(endpoint(profile.options[FieldKeys.SHADOWSOCKS_TEST])))
-            return upstream.checked()
+            val process = clients.start(program, password, files) { secret ->
+                """{"server":${json(server.host)},"server_port":${server.port},"local_address":"127.0.0.1","local_port":$port,""" +
+                    """"method":${json(profile.options.getValue(FieldKeys.SHADOWSOCKS_CIPHER))},"password":${json(secret)},"timeout":300}"""
+            }
+            return ShadowsocksServer(process, clients::stop, port, checkNotNull(endpoint(profile.options[FieldKeys.SHADOWSOCKS_TEST]))).checked()
         } finally {
             password.fill('\u0000')
             files.close()
@@ -70,13 +54,9 @@ class ShadowsocksEngine(
     private fun json(text: String) = text.asSequence().joinToString("", "\"", "\"") { c ->
         if (c == '"' || c == '\\' || c < ' ') "\\u%04x".format(c.code) else "$c"
     }
-
-    private companion object {
-        const val GUARD = "\"\$@\" & child=\$!; cat >/dev/null; kill \$child"
-    }
 }
 
-private class ShadowsocksServer(private val process: Process, port: Int, private val target: ServerAddress) : Upstream {
+private class ShadowsocksServer(private val process: Process, private val stop: (Process) -> Unit, port: Int, private val target: ServerAddress) : Upstream {
     override val checkEvery: Duration = 5.minutes
     override val isAlive: Boolean get() = process.isAlive
     private val local = Socks5Server(ServerAddress("127.0.0.1", port), login = null)
@@ -111,10 +91,7 @@ private class ShadowsocksServer(private val process: Process, port: Int, private
         throw SessionEnded(EndReason.SYSTEM, "The Shadowsocks program on this computer didn't start.")
     }
 
-    override fun close() {
-        process.outputStream.close()
-        if (!process.waitFor(3, TimeUnit.SECONDS)) process.destroy()
-    }
+    override fun close() = stop(process)
 
     private companion object {
         const val ANSWER_MILLIS = 15_000L

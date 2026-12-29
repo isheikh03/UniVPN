@@ -143,7 +143,7 @@ class TunnelEngineTest {
     @Test
     @EnabledOnOs(OS.LINUX)
     fun `shadowsocks needs an installed program, and the older one lacks new encryption`() {
-        fun engine() = ShadowsocksEngine(Desktop(), listOf(dir), dir)
+        fun engine() = ShadowsocksEngine(Desktop(), LinuxShadowsocks(listOf(dir), dir))
         assertIs<EngineAvailability.Missing>(runBlocking { engine().checkAvailability() })
         val mode = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
         Files.createFile(dir.resolve("ss-local"), mode).writeText("#!/bin/sh\nexit 1\n")

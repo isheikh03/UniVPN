@@ -17,13 +17,13 @@ internal class WinFunction(private val library: String, private val name: String
         Linker.nativeLinker().downcallHandle(address, FunctionDescriptor.of(result, *arguments), Linker.Option.captureCallState("GetLastError"))
     }
 
-    /** [value] is what the function returned, and [lastError] why it failed, if it says so that way. */
-    class Answer(val value: Int, val lastError: Int)
+    /** [value] or [pointer] is what the function returned, and [lastError] why it failed, if it says so that way. */
+    class Answer(val value: Int, val lastError: Int, val pointer: MemorySegment = MemorySegment.NULL)
 
     operator fun invoke(vararg values: Any): Answer = Arena.ofConfined().use { arena ->
         val state = arena.allocate(Linker.Option.captureStateLayout())
         val value = handle.invokeWithArguments(listOf<Any>(state) + values)
-        Answer(value as Int, state.int(0))
+        if (value is MemorySegment) Answer(0, state.int(0), value) else Answer(value as Int, state.int(0))
     }
 
     companion object {

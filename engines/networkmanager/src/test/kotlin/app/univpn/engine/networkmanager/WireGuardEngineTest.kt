@@ -5,6 +5,7 @@ import app.univpn.domain.ProfileId
 import app.univpn.domain.SecretName
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
+import app.univpn.domain.WireGuardPlan
 import app.univpn.engine.EndReason
 import app.univpn.engine.EngineEvent
 import kotlinx.coroutines.cancelAndJoin

@@ -20,8 +20,8 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 |---|---|---|
 | 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. SSH tunnels and the installer from GitHub passed on a real Windows. Proxies had no real server there yet |
 | 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | Being tested. All three connected on a real Windows. Reconnecting quickly can fail, and the fix for that is not proven yet |
-| 3 | OpenVPN and WireGuard, which need a small service with administrator rights | Planned |
-| 4 | Kill switch, company VPNs, the proxy setting of Windows | Planned |
+| 3 | OpenVPN, WireGuard and Shadowsocks with their official programs | Written. OpenVPN and Shadowsocks connected with the official Windows programs under Wine. WireGuard accepted UniVPN's settings there, but its driver needs a real Windows. Nothing is proven on a real Windows yet |
+| 4 | Kill switch, AnyConnect and Fortinet, which need a current OpenConnect for Windows, the proxy setting of Windows | Planned |
 
 ## Before a public release
 

@@ -93,9 +93,11 @@ In progress. `HostSystem.kt` chooses the parts for each system, and nothing else
 | Tray and notifications | Java's own support, which is reliable on Windows |
 | Second start | Leaves a file in `requests` in the data folder. The running copy sees it and shows its window |
 | Trusted certificates | The stores of Windows |
-| Engines | SSH, SOCKS5, HTTP and HTTPS proxies |
+| Engines | See [the engines](VPN_ENGINE_INTEGRATION.md#windows) |
+| Helper programs | They are put into a job, so Windows ends them when UniVPN ends, also after a crash |
+| Administrator rights | Asked for once, to set up WireGuard. UniVPN starts itself with these rights, adds one service and ends |
 
-Not there yet: every other VPN type, the kill switch and the proxy setting of Windows. Add VPN marks the types that can't connect.
+Not there yet: IPsec with a group, AnyConnect, Fortinet, the kill switch and the proxy setting of Windows. Add VPN marks the types that can't connect.
 
 The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows.
 

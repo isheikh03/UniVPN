@@ -2,10 +2,14 @@ package app.univpn.desktop
 
 import app.univpn.application.Outcome
 import app.univpn.application.ProfileService
+import app.univpn.application.importing.CompanionFiles
+import app.univpn.application.importing.ConfigImportService
+import app.univpn.application.importing.ImportResult
 import app.univpn.application.ports.SecretVault
 import app.univpn.domain.ConnectionState
 import java.io.IOException
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.junit.jupiter.params.ParameterizedTest
 import app.univpn.engine.remoteaccess.RemoteAccessEngine
 import app.univpn.platform.windows.Adapters
@@ -195,6 +199,63 @@ class WindowsAppTest {
             ids += other
             assertTrue(models.connections.connect(other))
             println("$protocol, wrong server: ${await<ConnectionState.Failed>().reason}")
+        } finally {
+            runBlocking { ids.forEach { vault.deleteAll(it) } }
+        }
+    }
+
+    private fun imported(file: String, values: Map<String, String>, secrets: Map<SecretName, String>) = runBlocking {
+        val bytes = Files.readAllBytes(Path.of(System.getenv("UNIVPN_LAB_FILES"), file))
+        val found = assertIs<ImportResult.Success>(ConfigImportService().parse(file, bytes, CompanionFiles.NONE)).imported
+        val draft = ProfileDraft("Lab $file ${values.size}", found.protocol, null, found.values + values, found.secrets + secrets.mapValues { SecretValue.of(it.value) }, found.config)
+        assertIs<Outcome.Ok<VpnProfile>>(ProfileService(SqliteProfileRepository(database), SqliteGroupRepository(database), vault).create(draft)).value.id
+    }
+
+    /** The same servers, with the official programs of packaging/windows/vpn-clients.ps1. */
+    @ParameterizedTest
+    @ValueSource(strings = ["openvpn.ovpn", "sophos.ovpn", "wireguard4.conf"])
+    @EnabledIfEnvironmentVariable(named = "UNIVPN_LAB_FILES", matches = ".+")
+    fun `connects a real vpn with its official program`(file: String) {
+        val wireGuard = file.endsWith(".conf")
+        val signIn = if (wireGuard) emptyMap() else mapOf(FieldKeys.USERNAME to "sam")
+        val password = when (file) { "openvpn.ovpn" -> "right-Pass1"; "sophos.ovpn" -> "right-Pass1123456"; else -> null }
+        val secrets = password?.let { mapOf(SecretName.PASSWORD to it) }.orEmpty()
+        val inside = when (file) { "openvpn.ovpn" -> "10.99.7."; "sophos.ovpn" -> "10.99.10."; else -> "10.99.8." }
+        val before = system()
+        val ids = mutableListOf<ProfileId>()
+        try {
+            val some = if (wireGuard) mapOf(FieldKeys.NET_EXCLUDE to "10.200.0.0/16") else mapOf(FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY, FieldKeys.NET_INCLUDE to "10.99.0.0/24")
+            for (options in listOf(some, emptyMap())) {
+                val id = imported(file, signIn + options, secrets).also(ids::add)
+                assertTrue(models.connections.connect(id))
+                val tunnel = await<ConnectionState.Connected>().tunnel
+                println("$file, $options: $tunnel")
+                assertTrue(tunnel.addresses.any { it.startsWith(inside) }, "$tunnel")
+                assertEquals(wireGuard || options.isEmpty(), tunnel.carriesInternet, routes())
+                val seen = visit("http://10.99.0.1/")
+                assertTrue(seen.startsWith(inside), "The website saw $seen\n${routes()}")
+                val stats = runBlocking { withTimeout(20.seconds) { models.connections.state.first { ((it as? ConnectionState.Connected)?.stats?.receivedBytes ?: 0) > 0 } } }
+                println("Traffic: ${(stats as ConnectionState.Connected).stats}")
+                disconnect()
+                assertEquals(before, system(), "Windows must look like before")
+            }
+            repeat(4) {
+                assertTrue(models.connections.connect(ids[it % 2]))
+                await<ConnectionState.Connected>()
+                disconnect()
+            }
+            if (!wireGuard) {
+                val id = imported(file, signIn + mapOf(FieldKeys.NET_DNS to "10.99.0.1"), mapOf(SecretName.PASSWORD to "wrong-Pass1")).also(ids::add)
+                assertTrue(models.connections.connect(id))
+                assertTrue(await<ConnectionState.NeedsInput>().prompt.rejected)
+                models.connections.answer(mapOf(SecretName.PASSWORD to SecretValue.of(checkNotNull(password))), false)
+                assertTrue("10.99.0.1" in await<ConnectionState.Connected>().tunnel.dns)
+                disconnect()
+            }
+            assertEquals(before, system())
+            Files.walk(dir).use { files -> files.filter(Files::isRegularFile).map { "${it.fileName}" }.toList() }.let { left ->
+                assertTrue(left.none { it.endsWith(".dpapi") || it == "control" || it == "openvpn.session" }, "$left")
+            }
         } finally {
             runBlocking { ids.forEach { vault.deleteAll(it) } }
         }

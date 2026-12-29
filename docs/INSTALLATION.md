@@ -33,6 +33,19 @@ This is an early version. The [README](../README.md#download) says what works.
 
 A newer version replaces the old one and keeps your profiles. To remove UniVPN, use **Settings > Apps**. Your data stays in `%LOCALAPPDATA%\UniVPN`, and saved passwords in the Windows Credential Manager. To remove those too, choose **Settings > Saved credentials > Remove all** in UniVPN before you uninstall it.
 
+### What the VPN types need on Windows
+
+UniVPN tells you when a program is missing. Get each one only from its own website:
+
+| VPN type | Program |
+|---|---|
+| OpenVPN | "OpenVPN Community" from [openvpn.net/community](https://openvpn.net/community/). An account without administrator rights must be in the group "OpenVPN Administrators" |
+| WireGuard | WireGuard for Windows from [wireguard.com/install](https://www.wireguard.com/install/). At the first connection, Windows asks once for an administrator's permission |
+| Shadowsocks | The file ending in `x86_64-pc-windows-msvc.zip` from [shadowsocks-rust](https://github.com/shadowsocks/shadowsocks-rust/releases). Copy `sslocal.exe` from it into `%LOCALAPPDATA%\UniVPN\programs` |
+| IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
+
+IPsec with a group name, AnyConnect and Fortinet can be saved, but not connected yet.
+
 This installer was built on Linux. Installing, starting and removing it were tested with Wine, not yet on a real Windows.
 
 ## What the VPN types need on Linux

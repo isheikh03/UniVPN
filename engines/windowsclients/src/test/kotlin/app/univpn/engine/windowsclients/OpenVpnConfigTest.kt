@@ -1,0 +1,102 @@
+package app.univpn.engine.windowsclients
+
+import app.univpn.domain.FieldKeys
+import app.univpn.domain.ProfileId
+import app.univpn.domain.SecretName
+import app.univpn.domain.VpnProfile
+import app.univpn.domain.VpnProtocol
+import app.univpn.platform.windows.Elevation
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+internal fun openVpnProfile(config: String, vararg options: Pair<String, String>, user: String? = "tester", secrets: Set<SecretName> = emptySet()) = VpnProfile(
+    ProfileId.new(), "Office", VpnProtocol.OPENVPN, null, user, null, false, false, mapOf(*options), config, secrets, Instant.EPOCH, Instant.EPOCH, null,
+)
+
+class OpenVpnConfigTest {
+    private val sophos = "client\ndev tun\nremote vpn.example.com 8443 tcp\ncipher AES-128-CBC\nredirect-gateway\nverb 7\nauth-user-pass\ndhcp-option DNS 10.0.0.1\n<ca>\nCA TEXT\n</ca>"
+    private fun lines(config: OpenVpnConfig, secrets: Map<String, String> = emptyMap(), ipv6: Boolean = false) = config.text(secrets, ipv6).lines()
+
+    @Test
+    fun `keeps the connection and decides the rest itself`() {
+        val text = lines(OpenVpnConfig(openVpnProfile(sophos)))
+        assertContains(text, "remote vpn.example.com 8443 tcp")
+        assertContains(text, "data-ciphers AES-256-GCM:AES-128-GCM:AES-128-CBC")
+        assertContains(text, "redirect-gateway def1")
+        assertContains(text, "dhcp-option DNS 10.0.0.1")
+        assertFalse("verb 7" in text)
+        assertFalse("redirect-gateway" in text)
+        assertFalse("block-ipv6" in text)
+        assertEquals(1, text.count { it == "auth-user-pass" })
+        assertEquals(listOf("<ca>", "CA TEXT", "</ca>"), text.dropWhile { it != "<ca>" }.take(3))
+    }
+
+    @Test
+    fun `a broken cipher is not offered`() = assertFalse("data-ciphers" in OpenVpnConfig(openVpnProfile("client\ncipher DES-CBC")).text(emptyMap(), false))
+
+    @Test
+    fun `keys are put into the text`() {
+        val key = SecretName.openVpn("key")
+        val config = OpenVpnConfig(openVpnProfile("client\nremote a\n<cert>\nC\n</cert>", secrets = setOf(key)))
+        assertEquals(mapOf("key" to key), config.keys)
+        assertEquals(listOf("<key>", "K", "</key>"), lines(config, mapOf("key" to "K\n")).dropWhile { it != "<key>" }.take(3))
+        assertEquals(emptyList(), config.problems)
+    }
+
+    @Test
+    fun `blocks IPv6 only where there is some`() {
+        assertContains(lines(OpenVpnConfig(openVpnProfile(sophos)), ipv6 = true), "block-ipv6")
+        assertFalse("block-ipv6" in lines(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.NET_IPV6 to FieldKeys.IPV6_ALLOW)), ipv6 = true))
+    }
+
+    @Test
+    fun `some networks can go through the VPN or past it`() {
+        val some = lines(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY, FieldKeys.NET_INCLUDE to "10.1.0.0/16, fd00::/8")), ipv6 = true)
+        assertContains(some, "pull-filter ignore redirect-gateway")
+        assertContains(some, "route 10.1.0.0 255.255.0.0 vpn_gateway")
+        assertContains(some, "route-ipv6 fd00::/8")
+        assertFalse(some.any { it.startsWith("redirect-gateway") || it == "block-ipv6" })
+        val most = lines(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.NET_EXCLUDE to "192.168.1.7")))
+        assertContains(most, "route 192.168.1.7 255.255.255.255 net_gateway")
+    }
+
+    @Test
+    fun `own name servers replace the others`() {
+        val text = lines(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.NET_DNS to "9.9.9.9")))
+        assertContains(text, "dhcp-option DNS 9.9.9.9")
+        assertContains(text, "pull-filter ignore \"dhcp-option DNS\"")
+        assertFalse("dhcp-option DNS 10.0.0.1" in text)
+        assertContains(text, "block-outside-dns")
+    }
+
+    @Test
+    fun `says what is missing`() {
+        assertTrue(OpenVpnConfig(openVpnProfile("client")).problems.any { "which server" in it })
+        assertTrue(OpenVpnConfig(openVpnProfile(sophos, user = null)).problems.any { "username" in it })
+        assertTrue(OpenVpnConfig(openVpnProfile("client\nremote a\n<cert>\nC\n</cert>")).problems.any { "private key" in it })
+        assertTrue(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.KILL_SWITCH to FieldKeys.KILL_ON)).problems.any { "kill switch" in it })
+    }
+
+    @Test
+    fun `the service's answers are understood`() {
+        assertEquals(0x1a2b, OpenVpnService.pid("0x00000000\n0x00001a2b\nProcess ID\u0000"))
+        assertTrue(assertFailsWith<OpenVpnStartException> {
+            OpenVpnService.pid("0x20000001\nValidateOptions\nYou have specified options that may be used only by members of the \"OpenVPN Administrators\" group")
+        }.needsPermission)
+        assertFalse(assertFailsWith<OpenVpnStartException> { OpenVpnService.pid("0x00000002\nCreateProcess\nnot found") }.needsPermission)
+        assertFailsWith<OpenVpnStartException> { OpenVpnService.pid("") }
+    }
+
+    @Test
+    fun `options survive a Windows command line`() {
+        assertEquals("--verb", Elevation.quoted("--verb"))
+        assertEquals("\"C:\\Users\\Sam Doe\\file\"", Elevation.quoted("C:\\Users\\Sam Doe\\file"))
+        assertEquals("\"C:\\a b\\\\\"", Elevation.quoted("C:\\a b\\"))
+        assertEquals("\"a\\\\\\\"b\"", Elevation.quoted("a\\\"b"))
+    }
+}

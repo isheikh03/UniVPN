@@ -15,6 +15,9 @@ import java.net.InetAddress
 /** A network adapter and the DNS servers that Windows uses through it. */
 data class Adapter(val device: NetworkDevice, val dns: List<String>, val domain: String?, val metric: Long)
 
+/** What went through an adapter since it exists. */
+data class AdapterCounters(val received: Long, val sent: Long)
+
 /** Reads the network adapters. Changes nothing and needs no rights. */
 object Adapters {
     private const val MORE_DATA = 111
@@ -22,6 +25,8 @@ object Adapters {
     private const val WITH_GATEWAYS = 0x80
     private const val WITHOUT_ANYCAST_AND_MULTICAST = 0x2 or 0x4
     private val LIST = WinFunction("iphlpapi", "GetAdaptersAddresses", INT, INT, INT, POINTER, POINTER, POINTER)
+    private val LUID = WinFunction("iphlpapi", "ConvertInterfaceAliasToLuid", INT, POINTER, POINTER)
+    private val ENTRY = WinFunction("iphlpapi", "GetIfEntry2", INT, POINTER)
     private val HINT = WinFunction("iphlpapi", "GetNetworkConnectivityHint", INT, POINTER)
 
     fun read(): List<Adapter> = Arena.ofConfined().use { arena ->
@@ -38,6 +43,13 @@ object Adapters {
             }
         }
         throw WindowsException("Reading the network adapters", MORE_DATA)
+    }
+
+    /** Null when there is no adapter with this name. */
+    fun counters(name: String): AdapterCounters? = Arena.ofConfined().use { arena ->
+        val row = arena.allocate(1_352, 8)
+        if (LUID(arena.wide(name), row).value != 0 || ENTRY(row).value != 0) return null
+        AdapterCounters(row.get(ValueLayout.JAVA_LONG, 1_208), row.get(ValueLayout.JAVA_LONG, 1_280))
     }
 
     /** What Windows itself found out about the internet. Older versions can't tell. */

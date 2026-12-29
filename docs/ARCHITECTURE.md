@@ -10,18 +10,22 @@ graph TD
     linux[":platforms:linux<br/>NetworkManager, theme, autostart"]
     windows[":platforms:windows<br/>Credential Manager, network, theme, autostart"]
     nm[":engines:networkmanager<br/>all VPN types, kill switch"]
+    ra[":engines:remoteaccess<br/>IKEv2, L2TP, SSTP on Windows"]
+    wc[":engines:windowsclients<br/>OpenVPN, WireGuard on Windows"]
     px[":engines:proxy<br/>SSH, proxies, Shadowsocks"]
     application[":core:application<br/>use cases, ports, importers"]
     engine[":core:engine-spi"]
     platform[":core:platform-spi"]
     domain[":core:domain<br/>pure Kotlin"]
 
-    app --> persistence & security & linux & windows & nm & px & application
+    app --> persistence & security & linux & windows & nm & ra & wc & px & application
     persistence --> application
     security --> application & windows
     linux --> platform
     windows --> platform
     nm --> engine & linux
+    ra --> engine & windows
+    wc --> engine & windows
     px --> engine & platform
     application --> domain & engine & platform
     engine --> domain

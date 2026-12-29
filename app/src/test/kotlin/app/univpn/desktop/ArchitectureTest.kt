@@ -23,6 +23,7 @@ class ArchitectureTest {
         "platforms/windows" to setOf(":core:platform-spi"),
         "engines/networkmanager" to setOf(":core:engine-spi", ":platforms:linux"),
         "engines/remoteaccess" to setOf(":core:engine-spi", ":platforms:windows"),
+        "engines/windowsclients" to setOf(":core:engine-spi", ":platforms:windows"),
         "engines/proxy" to setOf(":core:engine-spi", ":core:platform-spi"),
     )
 

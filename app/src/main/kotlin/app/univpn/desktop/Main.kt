@@ -60,6 +60,7 @@ fun main(arguments: Array<String>) {
     // Java would remember for 10 seconds that a name can't be found, although a network change can make it work at once.
     Security.setProperty("networkaddress.cache.negative.ttl", "0")
     val host = HostSystem.detect() ?: return stop("This version of UniVPN runs on Linux and Windows only. A version for macOS is planned.")
+    host.privilegedStep(arguments.toList())?.let { exitProcess(it) }
     val paths = try {
         host.paths.prepare()
     } catch (e: IOException) {

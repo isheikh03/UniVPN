@@ -25,8 +25,10 @@ foreach ($server in '10.71.2.10', '10.71.2.11') { route.exe add $server mask 255
 Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n10.71.2.10 vpn.lab.test`r`n10.71.2.11 sstp.lab.test`r`n10.71.2.10 other.lab.test`r`n10.71.2.11 other-sstp.lab.test"
 wsl.exe -d Ubuntu-24.04 -u root -- cat /var/lib/univpn-lab/out/ca.crt | Set-Content -Encoding ascii "$out\lab-ca.crt"
 Import-Certificate -FilePath "$out\lab-ca.crt" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+New-Item -ItemType Directory -Force "$out\lab" | Out-Null
+foreach ($file in 'openvpn.ovpn', 'sophos.ovpn', 'wireguard4.conf') { wsl.exe -d Ubuntu-24.04 -u root -- cat "/var/lib/univpn-lab/out/$file" | Set-Content -Encoding ascii "$out\lab\$file" }
 if ((Invoke-WebRequest 'http://10.71.2.10/' -TimeoutSec 10 -SkipHttpErrorCheck).StatusCode -ne 200) { throw 'The VPN server does not answer' }
 "The server sees this computer as $([Text.Encoding]::ASCII.GetString((Invoke-WebRequest 'http://10.71.2.10/').Content))" | Tee-Object -Append $log
 if (!(Test-NetConnection sstp.lab.test -Port 443 -InformationLevel Quiet)) { throw 'The SSTP server does not answer' }
-'UNIVPN_LAB=windows' | Add-Content $env:GITHUB_ENV
+"UNIVPN_LAB=windows`nUNIVPN_LAB_FILES=$out\lab" | Add-Content $env:GITHUB_ENV
 "::notice title=VPN lab::$(Tail)"

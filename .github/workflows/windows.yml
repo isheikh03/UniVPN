@@ -31,6 +31,9 @@ jobs:
       - name: Start VPN servers for the tests
         shell: pwsh
         run: packaging/windows/vpn-lab.ps1
+      - name: Install the VPN programs that UniVPN uses
+        shell: pwsh
+        run: packaging/windows/vpn-clients.ps1
       - name: Test
         shell: pwsh
         run: packaging/windows/gradle.ps1 check --continue
