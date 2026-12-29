@@ -111,6 +111,7 @@ mtu 1400
 mru 1400
 noccp
 auth
+logfile /var/log/pppd.log
 C
 echo 'sam * "right-Pass1" *' > /etc/ppp/chap-secrets; chmod 600 /etc/ppp/chap-secrets
 xl2tpd -D > /var/log/xl2tpd.log 2>&1 &

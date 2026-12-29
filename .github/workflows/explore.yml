@@ -1,0 +1,22 @@
+# Temporary: compares UniVPN's VPN connections with those of Windows' own tools.
+name: Explore
+on:
+  push:
+    branches: [windows]
+    paths: [packaging/windows/explore.ps1, .github/workflows/explore.yml]
+permissions:
+  contents: read
+jobs:
+  explore:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start VPN servers
+        shell: pwsh
+        run: packaging/windows/vpn-lab.ps1
+      - name: Dial them
+        shell: pwsh
+        run: packaging/windows/explore.ps1

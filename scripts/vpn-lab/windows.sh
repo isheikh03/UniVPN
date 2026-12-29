@@ -9,7 +9,7 @@ if ! docker info >/dev/null 2>&1; then
   (setsid dockerd > /var/log/dockerd.log 2>&1 &)
   for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 0.5; done
 fi
-modprobe -a ppp_generic xfrm_user esp4 l2tp_ppp 2>/dev/null || true
+for module in ppp_generic ppp_async ppp_synctty ppp_mppe ppp_deflate xfrm_user esp4 l2tp_ppp; do modprobe "$module" 2>/dev/null || echo "no kernel module $module"; done
 echo "kernel $(uname -r), ppp: $(ls /dev/ppp 2>&1)"
 mkdir -p "$state/out"
 docker build -q -t univpn-lab-server "$here/server" >/dev/null

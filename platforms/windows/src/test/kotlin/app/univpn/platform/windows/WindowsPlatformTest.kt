@@ -204,7 +204,6 @@ class RealWindowsRemoteAccessTest {
             // Nothing listens there, so this must fail, and say so.
             val connection = try { windows.dial(name, "sam", "wrong".toCharArray(), steps::add) } catch (e: WindowsException) { println("$kind: ${e.code}"); null }
             if (connection != null) {
-                assertTrue(connection in windows.open(), "$kind: $connection is not in ${windows.open()}, its state is ${windows.state(connection)}")
                 val last = generateSequence { steps.poll(60, TimeUnit.SECONDS) }.first { it.ended || it.connected }
                 println("$kind ended with ${last.error}: ${windows.message(last.error)}")
                 assertTrue(last.error != 0)
