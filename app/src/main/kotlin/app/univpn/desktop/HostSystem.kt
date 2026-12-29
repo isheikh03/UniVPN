@@ -186,7 +186,7 @@ object MacHost : HostSystem {
     override val vaultName = "the macOS Keychain"
     override val trayName = "the menu bar"
     override val quitKeys = "\u2318Q"
-    override val state = "This is a first version for macOS that hasn't been tested on a Mac. It is made for WireGuard, OpenVPN, SSH tunnels, SOCKS5, HTTP and HTTPS proxies and Shadowsocks. All other VPN types can be saved, but not connected yet."
+    override val state = "This is a first version for macOS. WireGuard and OpenVPN connected on a test Mac. SSH tunnels, SOCKS5, HTTP and HTTPS proxies and Shadowsocks are made for it too, but not tested as much. All other VPN types can be saved, but not connected yet."
     override fun openRunning() = SecondStart.request(paths.data)
     override fun singleStep(arguments: List<String>) = if (arguments.firstOrNull() == VpnHelper.OPTION) VpnHelper.run(HostSystem.launcher()?.let(Path::of)) else null
 

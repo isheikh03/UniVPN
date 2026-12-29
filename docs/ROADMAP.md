@@ -29,9 +29,9 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 
 | Step | Content | Status |
 |---|---|---|
-| 1 | The app itself, Keychain, network status, menu bar, start at sign-in, SSH tunnels, proxies, Shadowsocks, `UniVPN.app` for both kinds of Mac | Written, not tested at all. It has never run on a Mac |
+| 1 | The app itself, Keychain, network status, menu bar, start at sign-in, SSH tunnels, proxies, Shadowsocks, `UniVPN.app` for both kinds of Mac | Installs, starts and ends on a test Mac with Apple's processor and macOS 15, and keeps secrets in its Keychain. Never run on an Intel Mac |
 | 2 | The proxy setting of macOS | Open. Can use the helper of step 3 |
-| 3 | WireGuard and OpenVPN, with a helper that has administrator rights | Written, not tested at all |
+| 3 | WireGuard and OpenVPN, with a helper that has administrator rights | Both connect to real servers on the test Mac, and clean up. The question for the administrator's password was never seen, because the test computer allows it without asking |
 | 4 | AnyConnect and Fortinet with OpenConnect, then IKEv2 and L2TP | Open. Can use the helper of step 3 |
 | 5 | Kill switch | Open. Can use the helper of step 3 |
 

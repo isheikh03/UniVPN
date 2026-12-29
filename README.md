@@ -1,6 +1,6 @@
 # UniVPN
 
-A desktop VPN client for Linux, with an early version for Windows and a first one for macOS that you have to build yourself. Version 0.13.3 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
+A desktop VPN client for Linux, with an early version for Windows and a first one for macOS that you have to build yourself. Version 0.14.0 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
@@ -13,14 +13,14 @@ For 64-bit computers (x86-64). Java is included.
 
 | System | Download |
 |---|---|
-| Debian, Ubuntu | [univpn_0.13.3_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.13.3_amd64.deb) |
-| Fedora, Red Hat family, openSUSE | [univpn-0.13.3-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.13.3-1.x86_64.rpm) |
-| Other Linux systems | [UniVPN-0.13.3-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.13.3-x86_64.AppImage) |
-| Windows (early version) | [UniVPN-0.13.3.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.13.3.msi) |
+| Debian, Ubuntu | [univpn_0.14.0_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.14.0_amd64.deb) |
+| Fedora, Red Hat family, openSUSE | [univpn-0.14.0-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.14.0-1.x86_64.rpm) |
+| Other Linux systems | [UniVPN-0.14.0-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.14.0-x86_64.AppImage) |
+| Windows (early version) | [UniVPN-0.14.0.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.14.0.msi) |
 
 [How to install](docs/INSTALLATION.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
 
-> **Windows is an early version.** SSH tunnels work. IKEv2, L2TP and SSTP are still being tested and can fail, for example when you reconnect. OpenVPN, WireGuard and the company VPNs can be saved, but not connected yet. The installer isn't signed, so Windows shows a warning.
+> **Windows is an early version.** SSH tunnels, L2TP, SSTP, WireGuard and Shadowsocks connected on a test computer with Windows, and so did IKEv2 and OpenVPN with small faults that should be fixed now. OpenVPN, WireGuard and Shadowsocks need their [official programs](docs/INSTALLATION.md#what-the-vpn-types-need-on-windows). The kill switch and the proxy setting are new and not tested on Windows. AnyConnect, Fortinet and IPsec with a group name can be saved, but not connected with this installer. The installer isn't signed, so Windows shows a warning.
 
 > **On Linux, every VPN type that UniVPN offers can connect, except PPTP**, which is insecure and hidden by default. Some types need an extra package from your system; UniVPN says which one.
 
@@ -49,7 +49,7 @@ For 64-bit computers (x86-64). Java is included.
 | Connection history with the steps of each connection | Works |
 | PPTP, split tunneling by app | Not implemented |
 | Windows | Early version, see [Download](#download) |
-| macOS | First version, for WireGuard, OpenVPN, SSH tunnels, proxies and Shadowsocks. Never tried on a Mac, so there is no download. See the [roadmap](docs/ROADMAP.md#macos-step-by-step) |
+| macOS | First version, for WireGuard, OpenVPN, SSH tunnels, proxies and Shadowsocks. WireGuard and OpenVPN connected on a test Mac. No download yet. See the [roadmap](docs/ROADMAP.md#macos-step-by-step) |
 
 ## Quick start
 

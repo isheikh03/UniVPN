@@ -92,7 +92,7 @@ class MacPlatformTest {
     @Test
     fun `follows the appearance`() = runTest {
         val styles = ArrayDeque(listOf(null, null, "Dark", null))
-        assertEquals(listOf<Boolean?>(false, true, false), MacThemeSource({ styles.removeFirst() }, 1.milliseconds).prefersDark().take(3).toList())
+        assertEquals(listOf<Boolean?>(false, true, false), MacThemeSource({ styles.removeFirstOrNull() }, 1.milliseconds).prefersDark().take(3).toList())
     }
 
     @Test

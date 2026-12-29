@@ -80,6 +80,7 @@ class WindowsProxyTest {
         assertEquals(company, store.now)
 
         store.now = ProxySettings(0x3, "127.0.0.1:5555", "", "")
+        Files.delete(WindowsProxy.ready(journal))
         Files.write(journal, WindowsProxy.Entry("one", "5555", company).lines())
         val guard = thread { WindowsProxy.run(listOf("${ProcessHandle.current().pid()}"), journal, store, registry, pause = 10) }
         while (!Files.exists(WindowsProxy.ready(journal)) || Files.size(journal) == 0L) Thread.sleep(10)

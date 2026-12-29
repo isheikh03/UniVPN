@@ -6,10 +6,10 @@ UniVPN needs a 64-bit x86 computer, or a Mac of any kind. Java is included. The 
 
 | System | File | Install |
 |---|---|---|
-| Debian, Ubuntu | `univpn_0.13.3_amd64.deb` | `sudo apt install ./univpn_0.13.3_amd64.deb` |
-| Fedora, Red Hat family | `univpn-0.13.3-1.x86_64.rpm` | `sudo dnf install ./univpn-0.13.3-1.x86_64.rpm` |
-| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./univpn-0.13.3-1.x86_64.rpm` |
-| Others | `UniVPN-0.13.3-x86_64.AppImage` | Make it executable and start it. Nothing is installed |
+| Debian, Ubuntu | `univpn_0.14.0_amd64.deb` | `sudo apt install ./univpn_0.14.0_amd64.deb` |
+| Fedora, Red Hat family | `univpn-0.14.0-1.x86_64.rpm` | `sudo dnf install ./univpn-0.14.0-1.x86_64.rpm` |
+| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./univpn-0.14.0-1.x86_64.rpm` |
+| Others | `UniVPN-0.14.0-x86_64.AppImage` | Make it executable and start it. Nothing is installed |
 
 UniVPN then appears in the application menu, except as an AppImage.
 
@@ -27,8 +27,8 @@ gpg --verify SHA256SUMS.asc && sha256sum --check --ignore-missing SHA256SUMS
 
 This is an early version. The [README](../README.md#download) says what works.
 
-1. Open `UniVPN-0.13.3.msi`. Windows asks for administrator rights, because UniVPN is installed for all users.
-2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.13.3.msi` in PowerShell must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
+1. Open `UniVPN-0.14.0.msi`. Windows asks for administrator rights, because UniVPN is installed for all users.
+2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.14.0.msi` in PowerShell must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
 3. Start UniVPN from the Start menu.
 
 A newer version replaces the old one and keeps your profiles. To remove UniVPN, use **Settings > Apps**. Your data stays in `%LOCALAPPDATA%\UniVPN`, and saved passwords in the Windows Credential Manager. To remove those too, choose **Settings > Saved credentials > Remove all** in UniVPN before you uninstall it.
@@ -42,10 +42,10 @@ UniVPN tells you when a program is missing. Get each one only from its own websi
 | OpenVPN | "OpenVPN Community" from [openvpn.net/community](https://openvpn.net/community/). An account without administrator rights must be in the group "OpenVPN Administrators" |
 | WireGuard | WireGuard for Windows from [wireguard.com/install](https://www.wireguard.com/install/). At the first connection, Windows asks once for an administrator's permission |
 | Shadowsocks | The file ending in `x86_64-pc-windows-msvc.zip` from [shadowsocks-rust](https://github.com/shadowsocks/shadowsocks-rust/releases). Copy `sslocal.exe` from it into `%LOCALAPPDATA%\UniVPN\programs` |
-| Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. `UniVPN-0.13.3.msi` doesn't. Windows asks for an administrator's permission each time you connect |
+| Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. `UniVPN-0.14.0.msi` doesn't. Windows asks for an administrator's permission each time you connect |
 | IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
 
-The kill switch needs an administrator's permission once each time you start UniVPN. It is not in `UniVPN-0.13.3.msi` yet.
+The kill switch needs an administrator's permission once each time you start UniVPN. It is new and hasn't been tested on Windows.
 
 IPsec with a group name can be saved, but not connected yet.
 
@@ -53,7 +53,7 @@ This installer was built on Linux. Installing, starting and removing it were tes
 
 ## macOS
 
-This is a first version that has never been tried on a Mac, so there is no download. `packaging/macos/build.sh` builds it, into `build/macos`. It needs macOS 12 or newer.
+This is a first version. It was tried only on a test Mac with macOS 15, and there is no download yet. `packaging/macos/build.sh` builds it, into `build/macos`. It needs macOS 12 or newer.
 
 1. Choose the file for your Mac: `arm64` for Apple's own processors (M1 and newer), `x64` for Intel. **Apple menu > About This Mac** tells you which one you have.
 2. Open the `.zip`, move `UniVPN.app` to your **Applications** folder and open it there.

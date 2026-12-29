@@ -55,7 +55,8 @@ class OpenConnectHelper internal constructor(private val files: Path, private va
                 try { process.inputStream.bufferedReader().forEachLine { report("say ${it.take(LONGEST_LINE)}") } } catch (_: IOException) { }
             }
             // UniVPN says nothing more. The end of the line means that the user disconnects, or that UniVPN is gone.
-            val asked = Thread.ofVirtual().start { try { input.forEachLine { } } catch (_: IOException) { } }
+            // Closing the reader would close the line too, before "ended" is sent.
+            val asked = Thread.ofVirtual().start { try { do { val more = input.readLine() } while (more != null) } catch (_: IOException) { } }
             while (process.isAlive && asked.isAlive) {
                 news(folder, "connect")?.let { offer ->
                     apply(offer["TUNIDX"]?.toIntOrNull() ?: throw IllegalArgumentException("adapter"), request.plan(offer))
