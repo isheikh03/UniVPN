@@ -58,7 +58,10 @@ class RemoteAccessEngine(
     override val id = "windows-${kind.name.lowercase()}"
     override val displayName = protocol.displayName
     override val protocols = setOf(protocol)
-    override val capabilities = EngineCapabilities(setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6))
+    override val capabilities = EngineCapabilities(
+        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6) +
+            if (kind == RemoteAccessKind.SSTP) emptySet() else setOf(EngineFeature.KILL_SWITCH),
+    )
 
     override suspend fun checkAvailability(): EngineAvailability = EngineAvailability.Available(null)
 
@@ -80,7 +83,7 @@ class RemoteAccessEngine(
         if (network.include.isNotEmpty()) add("\"Also send through the VPN\" doesn't work on Windows yet. Remove the networks there, or send all traffic.")
         if (network.exclude.isNotEmpty()) add("\"Keep outside the VPN\" doesn't work on Windows yet. Remove the networks there.")
         if (network.dns.size > 2 || network.dns.any { ':' in it }) add("On Windows, enter at most two DNS servers, with IPv4 addresses.")
-        if (network.killSwitch) add("The kill switch doesn't work on Windows yet. Turn it off in the profile to connect.")
+        if (network.killSwitch && kind == RemoteAccessKind.SSTP) add("SSTP has no kill switch. Turn it off in the profile to connect.")
     }
 
     override fun connect(profile: VpnProfile, credentials: CredentialSource, guard: Guard?): Flow<EngineEvent> = flow {
@@ -92,7 +95,7 @@ class RemoteAccessEngine(
             return@flow
         }
         try {
-            run(profile, given)
+            run(profile, given, guard)
         } catch (e: WindowsException) {
             log.atWarn().addKeyValue("code", e.code).log("{} failed", e.what)
             emit(explain(e.code, reached = false))
@@ -104,7 +107,7 @@ class RemoteAccessEngine(
         }
     }.flowOn(Dispatchers.IO)
 
-    private suspend fun FlowCollector<EngineEvent>.run(profile: VpnProfile, given: Map<SecretName, SecretValue>) {
+    private suspend fun FlowCollector<EngineEvent>.run(profile: VpnProfile, given: Map<SecretName, SecretValue>, guard: Guard?) {
         val password = given.getValue(SecretName.PASSWORD)
         if (given.values.any { secret -> secret.use { it.size } > MAX_TEXT }) {
             emit(EngineEvent.Ended(EndReason.CONFIGURATION, "The password or shared key is too long for Windows, which accepts $MAX_TEXT characters."))
@@ -114,19 +117,19 @@ class RemoteAccessEngine(
         val name = entryName(profile.name)
         var connection: Long? = null
         try {
-            val entry = RemoteAccessEntry(name, kind, address(checkNotNull(profile.server)), network.allTraffic, network.dns)
+            val entry = RemoteAccessEntry(name, kind, address(reachable(checkNotNull(profile.server), guard)), network.allTraffic, network.dns)
             val shared = given[SecretName.PRESHARED_KEY]
             if (shared == null) windows.save(entry, null) else shared.use { windows.save(entry, it) }
             emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Starting ${protocol.displayName}."))
             val steps = Channel<DialStep>(Channel.UNLIMITED)
             val dialed = password.use { windows.dial(name, profile.username.orEmpty(), it) { step -> steps.trySend(step) } }
             connection = dialed
-            val failure = dial(dialed, steps)
+            val failure = dial(dialed, steps, guard)
             if (failure != null) {
                 emit(failure)
                 return
             }
-            val tunnel = tunnel(name, network.allTraffic)
+            val tunnel = tunnel(name, network.allTraffic, guard)
             if (tunnel == null) {
                 emit(EngineEvent.Ended(EndReason.SYSTEM, "Windows reported a connection, but it has no network address."))
                 return
@@ -137,7 +140,7 @@ class RemoteAccessEngine(
             }
             if (network.allTraffic && !tunnel.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
             emit(EngineEvent.Connected(tunnel))
-            emit(watch(dialed, name, network.blockIpv6))
+            emit(watch(dialed, name, network.blockIpv6 && guard == null))
         } finally {
             withContext(NonCancellable) {
                 try {
@@ -150,8 +153,15 @@ class RemoteAccessEngine(
         }
     }
 
+    /**
+     * Names can't be looked up behind the kill switch, so the address takes their place. But for IKEv2 the server's certificate
+     * must have the name that Windows was given. There Windows has to remember the address from just before.
+     */
+    private fun reachable(server: ServerAddress, guard: Guard?): ServerAddress =
+        if (guard == null || kind == RemoteAccessKind.IKEV2) server else server.copy(host = guard.resolve(server.host))
+
     /** Null when connected. Asks Windows too, in case a message about a step gets lost. */
-    private suspend fun FlowCollector<EngineEvent>.dial(connection: Long, steps: Channel<DialStep>): EngineEvent.Ended? {
+    private suspend fun FlowCollector<EngineEvent>.dial(connection: Long, steps: Channel<DialStep>, guard: Guard?): EngineEvent.Ended? {
         var reached = false
         val start = TimeSource.Monotonic.markNow()
         while (true) {
@@ -163,7 +173,7 @@ class RemoteAccessEngine(
             if (step.connected) return null
             if (step.ended) {
                 log.atInfo().addKeyValue("code", step.error).addKeyValue("state", step.state).log("Windows could not connect")
-                return explain(step.error, reached)
+                return if (guard != null && step.error in NAME_NOT_FOUND) NO_NAMES else explain(step.error, reached)
             }
             // With a wrong shared key the server stays silent, and Windows would try for more than a minute.
             if (kind == RemoteAccessKind.L2TP && !reached && start.elapsedNow() > linkWait) {
@@ -173,13 +183,13 @@ class RemoteAccessEngine(
     }
 
     /** The addresses and routes can take a moment longer than the connection. */
-    private suspend fun tunnel(name: String, allTraffic: Boolean): TunnelInfo? {
+    private suspend fun tunnel(name: String, allTraffic: Boolean, guard: Guard?): TunnelInfo? {
         var best: TunnelInfo? = null
         repeat(10) {
             val adapter = adapters().firstOrNull { it.device.name == name }
             if (adapter != null && adapter.device.addresses.isNotEmpty()) {
                 val ways = probe.waysOut()
-                val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, ways.bypasses(name), dns = adapter.dns)
+                val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, guard == null && ways.bypasses(name), dns = adapter.dns)
                 if (found.carriesInternet == allTraffic) return found
                 best = found
             }
@@ -309,6 +319,11 @@ class RemoteAccessEngine(
             EndReason.CONFIGURATION,
             "Your network has IPv6, which this VPN doesn't carry, and UniVPN can't block it on Windows yet. To connect anyway, set \"IPv6 that the VPN doesn't carry\" in the profile to \"${FieldKeys.IPV6_ALLOW}\".",
         )
+
+        private val NAME_NOT_FOUND = setOf(868, NO_SUCH_HOST, HOST_NOT_FOUND)
+
+        /** Not worth more tries: without the internet, the answer stays the same. Connecting again looks the name up first. */
+        private val NO_NAMES = EngineEvent.Ended(EndReason.CONFIGURATION, "The kill switch blocks the internet, so Windows couldn't look up the server's name again. Connect again to continue.")
 
         private fun WaysOut.bypasses(name: String) = ipv6 != null && ipv6 != name
 

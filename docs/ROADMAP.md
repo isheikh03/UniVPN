@@ -22,7 +22,7 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 | 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | L2TP and SSTP passed every test on a real Windows. IKEv2 connects and reconnects there too. Its message for a wrong password is fixed, but not proven yet |
 | 3 | OpenVPN, WireGuard and Shadowsocks with their official programs | WireGuard and Shadowsocks passed on a real Windows, except for the question for administrator rights, which the test computer never asks. OpenVPN connects there too. Profiles with a certificate and a key, such as those from Sophos firewalls, failed because OpenVPN's service takes only a short text. That is fixed and not proven yet |
 | 4 | The proxy setting of Windows. AnyConnect and Fortinet with an OpenConnect that UniVPN compiles itself | Written, not tested at all |
-| 5 | Kill switch | Planned. It blocks the network with the firewall of Windows, so it needs a computer to test on that may lose its connection |
+| 5 | Kill switch, with the network filters of Windows | Written, not tested at all. It needs a computer to test on that may lose its connection |
 | 6 | IPsec with a group name | Open. No maintained client for Windows is known |
 
 ## Before a public release

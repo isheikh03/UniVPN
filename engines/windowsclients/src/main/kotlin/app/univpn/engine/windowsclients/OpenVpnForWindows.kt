@@ -54,14 +54,15 @@ class OpenVpnForWindows(
     override val displayName = "OpenVPN"
     override val protocols = setOf(VpnProtocol.OPENVPN)
     override val capabilities = EngineCapabilities(
-        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.MFA, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6),
+        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.MFA, EngineFeature.KILL_SWITCH, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6),
     )
 
     override suspend fun checkAvailability(): EngineAvailability = withContext(Dispatchers.IO) { program.availability() }
     override fun validate(profile: VpnProfile): List<String> = OpenVpnConfig(profile).problems
+    override fun servers(profile: VpnProfile): List<String> = OpenVpnConfig(profile).serverNames
 
     override fun connect(profile: VpnProfile, credentials: CredentialSource, guard: Guard?): Flow<EngineEvent> = flow {
-        val config = OpenVpnConfig(profile)
+        val config = OpenVpnConfig(profile, guard)
         emit(EngineEvent.Progress(ConnectionPhase.AUTHENTICATING, "Getting your sign-in details."))
         val given = credentials.collect(
             buildList {
@@ -82,7 +83,7 @@ class OpenVpnForWindows(
             }
             val outside = probe.waysOut().ipv6 != null
             if (outside && profile.network.blockIpv6) emit(EngineEvent.Note("Your network has IPv6. UniVPN blocks it while this VPN is connected."))
-            Session(profile, config, given, credentials).run(this, config.text(outside), config.secretText(keys.mapValues { it.value.orEmpty() }))
+            Session(profile, config, given, credentials, guard).run(this, config.text(outside), config.secretText(keys.mapValues { it.value.orEmpty() }))
         } catch (e: OpenVpnStartException) {
             log.warn("OpenVPN did not start: {}", e.message)
             emit(EngineEvent.Ended(if (e.needsPermission) EndReason.PERMISSION else EndReason.SYSTEM, e.message))
@@ -96,6 +97,7 @@ class OpenVpnForWindows(
 
     private inner class Session(
         private val profile: VpnProfile, private val config: OpenVpnConfig, private val given: Map<SecretName, SecretValue>, private val credentials: CredentialSource,
+        private val guard: Guard?,
     ) {
         private var trouble: EngineEvent.Ended? = null
         private var tunnel: TunnelInfo? = null
@@ -179,7 +181,7 @@ class OpenVpnForWindows(
                     val (received, sent) = text.split(',').map { it.toLongOrNull() ?: 0 }
                     out.emit(EngineEvent.Traffic(received, sent, meter.responding(received, sent)))
                     // Another network can bring IPv6 later.
-                    if (profile.network.blockIpv6 && ++rounds % IPV6_EVERY == 0 && bypassed()) return IPV6_LEAK
+                    if (guard == null && profile.network.blockIpv6 && ++rounds % IPV6_EVERY == 0 && bypassed()) return IPV6_LEAK
                 }
                 ">LOG" -> explain(text)?.let { trouble = it }
                 ">FATAL" -> return trouble ?: EngineEvent.Ended(EndReason.SYSTEM, "OpenVPN stopped: ${text.take(200)}")
@@ -257,7 +259,7 @@ class OpenVpnForWindows(
                 if (adapter != null) {
                     val name = adapter.device.name
                     val ways = probe.waysOut()
-                    val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, ways.ipv6 != null && ways.ipv6 != name, dns = adapter.dns)
+                    val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, guard == null && ways.ipv6 != null && ways.ipv6 != name, dns = adapter.dns)
                     if (found.carriesInternet == profile.network.allTraffic && !found.ipv6Bypasses) return found
                     best = found
                 }

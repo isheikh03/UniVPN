@@ -113,8 +113,14 @@ interface VpnEngine {
  * How to get out while the kill switch blocks everything else.
  * [addresses] has the addresses of each server: names can't be looked up any more, so they were looked up before.
  */
-data class Guard(val addresses: Map<String, List<String>>) {
+class Guard(val addresses: Map<String, List<String>>, private val open: suspend (String) -> Unit = {}) {
     fun resolve(host: String): String = addresses[host]?.firstOrNull() ?: host
+
+    /**
+     * Lets the VPN's own network adapter [device] through. Done for every engine before it counts as connected. An engine does
+     * it itself only when it needs the tunnel earlier. Throws [KillSwitchException] when it isn't possible.
+     */
+    suspend fun through(device: String) = open(device)
 }
 
 /** [message] can be shown to the user. */

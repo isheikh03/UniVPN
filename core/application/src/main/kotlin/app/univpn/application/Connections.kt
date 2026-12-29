@@ -309,6 +309,8 @@ class ConnectionCoordinator(
                     throw e
                 } catch (e: VaultException) {
                     ended = EngineEvent.Ended(EndReason.SYSTEM, e.message)
+                } catch (e: KillSwitchException) {
+                    ended = EngineEvent.Ended(EndReason.SYSTEM, e.message)
                 } catch (e: Throwable) {
                     // Also errors such as a missing class: without this, they would look like a normal disconnect.
                     log.error("The engine failed", e)
@@ -342,6 +344,7 @@ class ConnectionCoordinator(
                 }
                 is EngineEvent.Note -> event(ConnectionPhase.CONNECTING, event.message)
                 is EngineEvent.Connected -> {
+                    event.tunnel.device?.let { guard?.through(it) }
                     val now = clock.instant()
                     since = now
                     val current = event.tunnel.copy(killSwitch = guard != null)

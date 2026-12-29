@@ -12,7 +12,7 @@ graph TD
     nm[":engines:networkmanager<br/>all VPN types, kill switch"]
     oc[":engines:openconnect<br/>sign-in for AnyConnect and Fortinet"]
     ra[":engines:remoteaccess<br/>IKEv2, L2TP, SSTP on Windows"]
-    wc[":engines:windowsclients<br/>OpenVPN, WireGuard, AnyConnect, Fortinet on Windows"]
+    wc[":engines:windowsclients<br/>OpenVPN, WireGuard, AnyConnect, Fortinet<br/>and the kill switch on Windows"]
     px[":engines:proxy<br/>SSH, proxies, Shadowsocks"]
     application[":core:application<br/>use cases, ports, importers"]
     engine[":core:engine-spi"]

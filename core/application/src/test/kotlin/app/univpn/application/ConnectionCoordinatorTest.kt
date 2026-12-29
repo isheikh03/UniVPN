@@ -398,6 +398,19 @@ class ConnectionCoordinatorTest {
     }
 
     @Test
+    fun `a VPN that the kill switch doesn't let through is never called connected`() = runTest {
+        val world = World(this, up, up).withKillSwitch()
+        world.connect(killSwitch = true)
+        assertEquals(listOfNotNull(tunnel.device), world.killSwitch.opened)
+        world.coordinator.disconnect()
+        advanceTimeBy(200)
+        world.killSwitch.closed = "The adapter is missing."
+        world.connect(killSwitch = true)
+        assertEquals("The adapter is missing.", assertIs<ConnectionState.Failed>(world.state).reason)
+        assertFalse(world.coordinator.internetBlocked.value)
+    }
+
+    @Test
     fun `quitting and connecting without the kill switch end an old block`() = runTest {
         val world = World(this, up)
         world.killSwitch.blocking.value = true

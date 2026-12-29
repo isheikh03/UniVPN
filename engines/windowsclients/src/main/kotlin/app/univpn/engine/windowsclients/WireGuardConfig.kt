@@ -1,8 +1,11 @@
 package app.univpn.engine.windowsclients
 
 import app.univpn.domain.NetworkOptions
+import app.univpn.domain.NetworkSyntax
 import app.univpn.domain.SecretName
+import app.univpn.domain.ServerAddress
 import app.univpn.domain.WireGuardPlan
+import app.univpn.engine.Guard
 import java.math.BigInteger
 import java.net.InetAddress
 
@@ -12,10 +15,11 @@ import java.net.InetAddress
  * For a server that carries everything, written as `/0`, WireGuard for Windows blocks all other traffic, also to the
  * local network. That is what WireGuard's own app does, and the only way in which no name lookup and no IPv6 goes
  * around the VPN. When the user wants exceptions, everything is written as two halves, and nothing is blocked.
+ * With UniVPN's own kill switch ([guard]) that is the way too, because the kill switch blocks and leaves the local network open.
  */
-internal class WireGuardConfig(private val plan: WireGuardPlan, private val options: NetworkOptions, private val ipv6Outside: Boolean) {
+internal class WireGuardConfig(private val plan: WireGuardPlan, private val options: NetworkOptions, private val ipv6Outside: Boolean, private val guard: Guard? = null) {
     /** WireGuard blocks everything outside the VPN. */
-    val exclusive = plan.coversIpv4 && plan.peers.size == 1 && options.exclude.isEmpty() && options.blockIpv6
+    val exclusive = plan.coversIpv4 && plan.peers.size == 1 && options.exclude.isEmpty() && options.blockIpv6 && guard == null
 
     fun text(privateKey: String, sharedKeys: Map<SecretName, String>): String = buildString {
         appendLine("[Interface]")
@@ -31,10 +35,14 @@ internal class WireGuardConfig(private val plan: WireGuardPlan, private val opti
             peer.sharedKey?.let { appendLine("PresharedKey = ${sharedKeys.getValue(it)}") }
             val networks = allowed(peer.allowedIps, takesIpv6 = index == 0)
             if (networks.isNotEmpty()) appendLine("AllowedIPs = ${networks.joinToString(", ")}")
-            peer.endpoint?.let { appendLine("Endpoint = $it") }
+            peer.endpoint?.let { appendLine("Endpoint = ${if (guard == null) it else pinned(it, guard)}") }
             peer.keepalive?.let { appendLine("PersistentKeepalive = $it") }
         }
     }
+
+    /** The name can't be looked up any more. */
+    private fun pinned(endpoint: String, guard: Guard) =
+        NetworkSyntax.parseEndpoint(endpoint)?.let { ServerAddress(guard.resolve(it.host), it.port).toString() } ?: endpoint
 
     private fun allowed(networks: List<String>, takesIpv6: Boolean): List<String> {
         if (exclusive) return (listOf("0.0.0.0/0") + (if (plan.coversIpv6) listOf("::/0") else emptyList()) + networks.filterNot { it in EVERYTHING }).distinct()
@@ -53,7 +61,7 @@ internal class WireGuardConfig(private val plan: WireGuardPlan, private val opti
 
 /** A range of addresses that starts at [first] and has [bits] fixed bits of [size]. */
 internal data class Block(val first: BigInteger, val bits: Int, val size: Int) {
-    private fun contains(other: Block) = size == other.size && bits <= other.bits && other.first.shiftRight(size - bits) == first.shiftRight(size - bits)
+    fun contains(other: Block) = size == other.size && bits <= other.bits && other.first.shiftRight(size - bits) == first.shiftRight(size - bits)
 
     fun halves() = listOf(Block(first, bits + 1, size), Block(first.setBit(size - bits - 1), bits + 1, size))
 

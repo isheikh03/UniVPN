@@ -3,30 +3,21 @@ package app.univpn.engine.windowsclients
 import app.univpn.platform.windows.AdapterPlan
 import app.univpn.platform.windows.AdapterSetup
 import app.univpn.platform.windows.ChildProcesses
-import app.univpn.platform.windows.LocalPorts
 import app.univpn.platform.windows.SystemFolder
 import app.univpn.platform.windows.UserRegistry
 import app.univpn.platform.windows.WindowsException
 import app.univpn.platform.windows.WindowsRegistry
 import java.io.IOException
-import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.file.Files
-import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 /** OpenConnect for Windows as it comes with UniVPN. */
 internal object OpenConnectFiles {
     /** Null when this copy of UniVPN has none. Its files run with administrator rights, so they count only where it takes such rights to change them. */
-    fun folder(launcher: Path?, computer: UserRegistry): Path? = try {
-        val programs = computer.text("SOFTWARE\\Microsoft\\Windows\\CurrentVersion", "ProgramFilesDir")?.let(Path::of)
-        launcher?.toAbsolutePath()?.normalize()?.takeIf { programs != null && it.startsWith(programs) }?.resolveSibling("openconnect")
-            ?.takeIf { folder -> listOf("openconnect.exe", "wintun.dll", "network.js").all { Files.isRegularFile(folder.resolve(it)) } }
-    } catch (_: InvalidPathException) {
-        null
-    }
+    fun folder(launcher: Path?, computer: UserRegistry): Path? = launcher?.takeIf { ElevatedPart.isInstalled(it, computer) }?.resolveSibling("openconnect")
+        ?.takeIf { folder -> listOf("openconnect.exe", "wintun.dll", "network.js").all { Files.isRegularFile(folder.resolve(it)) } }
 }
 
 /**
@@ -98,29 +89,15 @@ class OpenConnectHelper internal constructor(private val files: Path, private va
         /** After it come the port where UniVPN waits, and its process number. */
         const val OPTION = "--run-company-vpn"
         private const val WRONG_ARGUMENTS = 87
-        private const val FAILED = 1
         private const val PAUSE = 100L
         private const val READ_REST = 1_000L
         private const val LONGEST_LINE = 300
-        private const val CONNECT_MILLIS = 5_000
 
         fun run(arguments: List<String>, launcher: Path?, computer: UserRegistry = WindowsRegistry.COMPUTER): Int {
-            val port = arguments.getOrNull(0)?.toIntOrNull()?.takeIf { it in 1..65_535 }
-            val owner = arguments.getOrNull(1)?.toLongOrNull()
-            val files = OpenConnectFiles.folder(launcher, computer)
-            if (arguments.size != 2 || port == null || owner == null || files == null) return WRONG_ARGUMENTS
+            val files = OpenConnectFiles.folder(launcher, computer) ?: return WRONG_ARGUMENTS
             val folder = Files.createTempDirectory(SystemFolder.temporary, "univpn")
             return try {
-                Socket().use { line ->
-                    line.connect(InetSocketAddress(InetAddress.ofLiteral("127.0.0.1"), port), CONNECT_MILLIS)
-                    if (LocalPorts.listener(port) != owner) return WRONG_ARGUMENTS
-                    OpenConnectHelper(files, AdapterSetup::apply, ChildProcesses::adopt, ::end).serve(line, folder)
-                }
-                0
-            } catch (_: IOException) {
-                FAILED
-            } catch (e: WindowsException) {
-                e.code
+                ElevatedPart.serve(arguments) { line -> OpenConnectHelper(files, AdapterSetup::apply, ChildProcesses::adopt, ::end).serve(line, folder) }
             } finally {
                 try {
                     Files.walk(folder).use { all -> all.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }

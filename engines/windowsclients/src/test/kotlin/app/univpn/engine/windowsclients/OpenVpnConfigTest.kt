@@ -5,6 +5,7 @@ import app.univpn.domain.ProfileId
 import app.univpn.domain.SecretName
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
+import app.univpn.engine.Guard
 import app.univpn.platform.windows.Elevation
 import java.nio.file.Files
 import java.time.Instant
@@ -83,7 +84,21 @@ class OpenVpnConfigTest {
         assertTrue(OpenVpnConfig(openVpnProfile("client")).problems.any { "which server" in it })
         assertTrue(OpenVpnConfig(openVpnProfile(sophos, user = null)).problems.any { "username" in it })
         assertTrue(OpenVpnConfig(openVpnProfile("client\nremote a\n<cert>\nC\n</cert>")).problems.any { "private key" in it })
-        assertTrue(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.KILL_SWITCH to FieldKeys.KILL_ON)).problems.any { "kill switch" in it })
+    }
+
+    @Test
+    fun `behind the kill switch every server is written as an address`() {
+        val config = "client\nremote-random-hostname\nremote vpn.example.com 443 tcp\nremote 192.0.2.9 1194\nhttp-proxy proxy.example.com 8080\n<connection>\nremote other.example.com 1194 udp\n</connection>\n<ca>\nCA\n</ca>"
+        val names = OpenVpnConfig(openVpnProfile(config)).serverNames
+        assertEquals(setOf("univpn.vpn.example.com", "192.0.2.9", "univpn.proxy.example.com", "univpn.other.example.com"), names.toSet())
+        val guard = Guard(names.associateWith { if (it == "192.0.2.9") listOf(it) else listOf("192.0.2.${names.indexOf(it) + 20}", "2001:db8::1") })
+        val text = lines(OpenVpnConfig(openVpnProfile(config), guard))
+        assertContains(text, "remote 192.0.2.9 1194")
+        assertContains(text, "remote ${guard.resolve("univpn.vpn.example.com")} 443 tcp")
+        assertContains(text, "http-proxy ${guard.resolve("univpn.proxy.example.com")} 8080")
+        assertContains(text, "remote ${guard.resolve("univpn.other.example.com")} 1194 udp")
+        assertFalse(text.any { "example.com" in it || "remote-random-hostname" in it })
+        assertContains(lines(OpenVpnConfig(openVpnProfile(config))), "remote vpn.example.com 443 tcp")
     }
 
     @Test

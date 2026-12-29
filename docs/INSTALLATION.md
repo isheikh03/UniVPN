@@ -45,6 +45,8 @@ UniVPN tells you when a program is missing. Get each one only from its own websi
 | Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. `UniVPN-0.13.3.msi` doesn't. Windows asks for an administrator's permission each time you connect |
 | IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
 
+The kill switch needs an administrator's permission once each time you start UniVPN. It is not in `UniVPN-0.13.3.msi` yet.
+
 IPsec with a group name can be saved, but not connected yet.
 
 This installer was built on Linux. Installing, starting and removing it were tested with Wine, not yet on a real Windows.

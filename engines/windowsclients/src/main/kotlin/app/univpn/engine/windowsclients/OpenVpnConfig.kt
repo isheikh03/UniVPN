@@ -2,15 +2,17 @@ package app.univpn.engine.windowsclients
 
 import app.univpn.domain.FieldKeys
 import app.univpn.domain.NetworkOptions
+import app.univpn.domain.NetworkSyntax
 import app.univpn.domain.OpenVpnSyntax
 import app.univpn.domain.SecretName
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.network
+import app.univpn.engine.Guard
 
 internal data class Challenge(val question: String, val visible: Boolean)
 
-/** What the official OpenVPN gets to read. The importer has already left out everything that could run programs. */
-internal class OpenVpnConfig(private val profile: VpnProfile) {
+/** What the official OpenVPN gets to read. The importer has already left out everything that could run programs. [guard]: names can't be looked up any more. */
+internal class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? = null) {
     private val document = OpenVpnSyntax.parse(profile.config.orEmpty())
     private fun first(name: String) = document.directives.firstOrNull { it[0] == name }?.drop(1)
     private fun has(name: String) = first(name) != null
@@ -24,13 +26,23 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
     /** How many servers to try before giving up. */
     val servers = (document.directives + document.connections.flatten()).count { it[0] == "remote" }.coerceAtLeast(1)
 
+    /** The names or addresses of everything that OpenVPN contacts, including a proxy on the way. */
+    val serverNames: List<String> = (document.directives + document.connections.flatten()).filter { it[0] in CONTACTS }.mapNotNull { it.getOrNull(1) }.map(::lookupName).distinct()
+
+    /** With `remote-random-hostname`, as in files from AWS, only names with something in front of them need to exist. */
+    private fun lookupName(host: String) = if (has(RANDOM_NAME) && !NetworkSyntax.isIp(host)) "univpn.$host" else host
+
+    /** OpenVPN checks the certificate, and not the name in this line. */
+    private fun pinned(directive: List<String>): List<String> =
+        if (guard == null || directive[0] !in CONTACTS || directive.size < 2) directive
+        else listOf(directive[0], guard.resolve(lookupName(directive[1]))) + directive.drop(2)
+
     val problems = buildList {
         if (servers == 1 && document.directives.none { it[0] == "remote" } && document.connections.isEmpty()) add("The file does not say which server to connect to.")
         if (needsPassword && profile.username.isNullOrBlank()) add("Enter a username for this profile.")
         if ("cert" in document.blocks && "key" !in keys) add("The private key of this profile is missing. Import the file again.")
         if (!needsPassword && "cert" !in document.blocks && "pkcs12" !in keys) add("The file has neither a certificate nor a username to sign in with.")
         if (SecretName.openVpn("secret") in profile.secrets) add("This file uses a static key, which current OpenVPN versions no longer support.")
-        if (profile.network.killSwitch) add("The kill switch doesn't work on Windows yet. Turn it off in the profile to connect.")
     }
 
     /** Everything except the keys. [blockIpv6]: the computer has IPv6, so the VPN has to stop it instead of letting it go around. */
@@ -38,7 +50,7 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
         fun line(vararg words: String) = appendLine(OpenVpnSyntax.join(words.toList()))
         // Files keep options long after OpenVPN has dropped them, and it would refuse the whole file.
         line("ignore-unknown-option", *DROPPED)
-        document.directives.filterNot { decided(it) }.forEach { line(*it.toTypedArray()) }
+        document.directives.filterNot { decided(it) }.forEach { line(*pinned(it).toTypedArray()) }
         cipher()
         if (needsPassword) line("auth-user-pass")
         line("auth-retry", "interact")
@@ -48,7 +60,7 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
         network(profile.network, blockIpv6).forEach { line(*it.toTypedArray()) }
         document.connections.forEach { block ->
             appendLine("<connection>")
-            block.forEach { line(*it.toTypedArray()) }
+            block.forEach { line(*pinned(it).toTypedArray()) }
             appendLine("</connection>")
         }
         document.blocks.forEach { (tag, text) -> section(tag, text) }
@@ -70,6 +82,7 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
         "auth-user-pass", "auth-retry", "verb", "mute", "redirect-gateway", "redirect-private", "block-ipv6" -> true
         "dhcp-option" -> profile.network.dns.isNotEmpty() && directive.getOrNull(1)?.uppercase() in setOf("DNS", "DNS6")
         "dns" -> profile.network.dns.isNotEmpty()
+        RANDOM_NAME -> guard != null
         else -> false
     }
 
@@ -119,6 +132,8 @@ internal class OpenVpnConfig(private val profile: VpnProfile) {
 
     private companion object {
         val KEYS = listOf("key", "pkcs12", "tls-auth", "tls-crypt", "tls-crypt-v2")
+        const val RANDOM_NAME = "remote-random-hostname"
+        val CONTACTS = setOf("remote", "http-proxy", "socks-proxy")
         val PEM = Regex("-----BEGIN ([^-]+)-----.*?-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
         val SOUND_CIPHER = Regex("(AES|CAMELLIA|ARIA)-(128|192|256)-CBC")
         val DROPPED = arrayOf(

@@ -52,6 +52,19 @@ object Adapters {
         AdapterCounters(row.get(ValueLayout.JAVA_LONG, 1_208), row.get(ValueLayout.JAVA_LONG, 1_280))
     }
 
+    /** The number that Windows' own functions know an adapter by. Null when there is none with this name. */
+    fun number(name: String): Long? = Arena.ofConfined().use { arena ->
+        val luid = arena.allocate(8, 8)
+        if (LUID(arena.wide(name), luid).value == 0) luid.get(ValueLayout.JAVA_LONG, 0) else null
+    }
+
+    /** False for the adapters of VPNs. Null when the adapter doesn't exist. */
+    fun isHardware(number: Long): Boolean? = Arena.ofConfined().use { arena ->
+        val row = arena.allocate(1_352, 8)
+        row.set(ValueLayout.JAVA_LONG, 0, number)
+        if (ENTRY(row).value != 0) null else row.get(ValueLayout.JAVA_BYTE, 1_152).toInt() and 1 != 0
+    }
+
     /** What Windows itself found out about the internet. Older versions can't tell. */
     fun connectivity(): Connectivity = Arena.ofConfined().use { arena ->
         val hint = arena.allocate(16, 8)

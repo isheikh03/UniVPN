@@ -3,9 +3,7 @@ package app.univpn.desktop
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.univpn.application.EngineRegistry
 import app.univpn.application.ports.SecretVault
-import app.univpn.engine.Guard
 import app.univpn.engine.KillSwitch
-import app.univpn.engine.KillSwitchException
 import app.univpn.engine.networkmanager.OpenConnectEngine
 import app.univpn.engine.networkmanager.OpenVpnEngine
 import app.univpn.engine.networkmanager.PluginEngine
@@ -29,6 +27,8 @@ import app.univpn.platform.linux.PortalThemeSource
 import app.univpn.platform.linux.SessionDesktop
 import app.univpn.platform.linux.XdgAutostart
 import app.univpn.engine.remoteaccess.RemoteAccessEngine
+import app.univpn.engine.windowsclients.KillSwitchForWindows
+import app.univpn.engine.windowsclients.KillSwitchHelper
 import app.univpn.engine.windowsclients.OpenConnectForWindows
 import app.univpn.engine.windowsclients.OpenConnectHelper
 import app.univpn.engine.windowsclients.OpenVpnForWindows
@@ -47,9 +47,6 @@ import app.univpn.security.CredentialManagerVault
 import app.univpn.security.SecretServiceVault
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -120,11 +117,12 @@ object LinuxHost : HostSystem {
 object WindowsHost : HostSystem {
     override val paths get() = AppPaths.forWindows()
     override val vaultName = "Windows Credential Manager"
-    override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. IKEv2, L2TP, SSTP, OpenVPN, WireGuard and Shadowsocks are still being tested and can fail. AnyConnect and Fortinet are new and haven't been tested on Windows. IPsec with a group name can be saved, but not connected yet."
+    override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. IKEv2, L2TP, SSTP, OpenVPN, WireGuard and Shadowsocks are still being tested and can fail. AnyConnect, Fortinet and the kill switch are new and haven't been tested on Windows. IPsec with a group name can be saved, but not connected yet."
     override fun openRunning() = SecondStart.request(paths.data)
     override fun singleStep(arguments: List<String>) = when (arguments.firstOrNull()) {
         WireGuardService.OPTION -> WireGuardService.run(arguments.drop(1))
         OpenConnectHelper.OPTION -> OpenConnectHelper.run(arguments.drop(1), HostSystem.launcher()?.let(Path::of))
+        KillSwitchHelper.OPTION -> KillSwitchHelper.run(arguments.drop(1), HostSystem.launcher()?.let(Path::of))
         WindowsProxy.OPTION -> WindowsProxy.run(arguments.drop(1), proxyJournal(paths.data))
         else -> null
     }
@@ -149,7 +147,7 @@ object WindowsHost : HostSystem {
                     ),
             )
         }
-        single<KillSwitch> { NoKillSwitch }
+        single<KillSwitch> { KillSwitchForWindows(HostSystem.launcher()?.let(Path::of)) }
         single<AutostartManager> { WindowsAutostart(HostSystem.launcher()?.let(Path::of)) }
     }
 }
@@ -158,11 +156,3 @@ object WindowsHost : HostSystem {
 private fun programs(data: Path): Path = data.resolve("programs").also(Files::createDirectories)
 
 private fun proxyJournal(data: Path): Path = data.resolve("system-proxy")
-
-/** No engine for Windows offers the kill switch yet, so it is never shown there. If something asks anyway, it must not seem to work. */
-internal object NoKillSwitch : KillSwitch {
-    override val blocking: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
-    override suspend fun enable(servers: List<String>, exclude: List<String>): Guard = throw KillSwitchException("The kill switch doesn't work on Windows yet. Turn it off in the profile to connect.")
-    override suspend fun disable() = Unit
-    override suspend fun find() = Unit
-}

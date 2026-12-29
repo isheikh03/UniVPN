@@ -49,6 +49,14 @@ class WindowsRegistry private constructor(root: Int) : UserRegistry {
         check("Writing to the registry", SET(root, arena.wide(key), arena.wide(name), TEXT, data, data.byteSize().toInt()).value)
     }
 
+    /** The value goes away with the next restart of Windows. */
+    fun setUntilRestart(key: String, name: String, value: String) = Arena.ofConfined().use { arena ->
+        val opened = arena.allocate(POINTER)
+        check("Writing to the registry", CREATE(root, arena.wide(key), 0, MemorySegment.NULL, IN_MEMORY, MAY_SET, MemorySegment.NULL, opened, MemorySegment.NULL).value)
+        CLOSE(opened.pointer(0))
+        setText(key, name, value)
+    }
+
     override fun remove(key: String, name: String) = Arena.ofConfined().use { arena ->
         val code = DELETE(root, arena.wide(key), arena.wide(name)).value
         if (code != NOT_FOUND) check("Changing the registry", code)
@@ -61,7 +69,7 @@ class WindowsRegistry private constructor(root: Int) : UserRegistry {
     companion object {
         val USER = WindowsRegistry(0x80000001.toInt())
 
-        /** Settings of the whole computer. Only read here. */
+        /** Settings of the whole computer. Changing them needs administrator rights. */
         val COMPUTER = WindowsRegistry(0x80000002.toInt())
 
         private const val OK = 0
@@ -69,11 +77,15 @@ class WindowsRegistry private constructor(root: Int) : UserRegistry {
         private const val MORE_DATA = 234
         private const val OTHER_KIND = 1630
         private const val TEXT = 1
+        private const val IN_MEMORY = 0x1
+        private const val MAY_SET = 0x2
         private const val AS_TEXT = 0x2
         private const val AS_BYTES = 0x8
         private const val AS_NUMBER = 0x10
         private val GET = WinFunction("advapi32", "RegGetValueW", INT, POINTER, POINTER, POINTER, INT, POINTER, POINTER, POINTER)
         private val SET = WinFunction("advapi32", "RegSetKeyValueW", INT, POINTER, POINTER, POINTER, INT, POINTER, INT)
+        private val CREATE = WinFunction("advapi32", "RegCreateKeyExW", INT, POINTER, POINTER, INT, POINTER, INT, INT, POINTER, POINTER, POINTER)
+        private val CLOSE = WinFunction("advapi32", "RegCloseKey", INT, POINTER)
         private val DELETE = WinFunction("advapi32", "RegDeleteKeyValueW", INT, POINTER, POINTER, POINTER)
     }
 }

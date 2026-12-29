@@ -1,8 +1,6 @@
 package app.univpn.desktop
 
-import app.univpn.engine.KillSwitchException
 import app.univpn.platform.Pixels
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.awt.image.BufferedImage
 import java.nio.file.Files
@@ -11,7 +9,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -28,12 +25,6 @@ class HostSystemTest {
         assertSame(WindowsHost, HostSystem.detect("Windows Server 2025"))
         assertNull(HostSystem.detect("Mac OS X"), "Nothing pretends to work on a Mac")
         assertEquals(dir.resolve("UniVPN"), AppPaths.forWindows(mapOf("LOCALAPPDATA" to "$dir")).data)
-    }
-
-    @Test
-    fun `what Windows can't do yet never seems to work`() = runTest {
-        assertFailsWith<KillSwitchException> { NoKillSwitch.enable(listOf("vpn.example.com"), emptyList()) }
-        assertFalse(NoKillSwitch.blocking.value)
     }
 
     @Test

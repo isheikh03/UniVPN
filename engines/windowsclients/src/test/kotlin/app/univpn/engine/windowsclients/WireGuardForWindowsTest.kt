@@ -13,6 +13,7 @@ import app.univpn.engine.CredentialSource
 import app.univpn.engine.EndReason
 import app.univpn.engine.EngineAvailability
 import app.univpn.engine.EngineEvent
+import app.univpn.engine.Guard
 import app.univpn.platform.DeviceKind
 import app.univpn.platform.DeviceState
 import app.univpn.platform.NetworkDevice
@@ -180,5 +181,19 @@ class WireGuardForWindowsTest {
     }
 
     @Test
-    fun `the kill switch is refused`() = assertEquals(1, engine(FakeTunnel()).validate(profile(options = arrayOf(FieldKeys.KILL_SWITCH to FieldKeys.KILL_ON))).size)
+    fun `behind the kill switch the tunnel is opened before the server is asked, and names aren't needed`() = runBlocking {
+        val on = arrayOf(FieldKeys.KILL_SWITCH to FieldKeys.KILL_ON, FieldKeys.wgPeer(0, "endpoint") to "vpn.example.com:51820")
+        assertEquals(emptyList(), engine(FakeTunnel()).validate(profile(options = on)))
+        val opened = mutableListOf<String>()
+        val guard = Guard(mapOf("vpn.example.com" to listOf("192.0.2.7"))) { opened += it }
+        val tunnel = FakeTunnel(answers = false)
+        // The kill switch blocks IPv6 that Windows would still send.
+        ways = WaysOut(NAME, "Wi-Fi")
+        engine(tunnel).connect(profile(options = on), Keys, guard).toList()
+        assertEquals(listOf(NAME), opened)
+        assertContains(tunnel.config, "Endpoint = 192.0.2.7:51820")
+        assertContains(tunnel.config, "AllowedIPs = 0.0.0.0/1, 128.0.0.0/1")
+        val connected = engine(FakeTunnel()).connect(profile(options = on), Keys, guard).first { it is EngineEvent.Connected || it is EngineEvent.Ended }
+        assertFalse(assertIs<EngineEvent.Connected>(connected).tunnel.ipv6Bypasses)
+    }
 }

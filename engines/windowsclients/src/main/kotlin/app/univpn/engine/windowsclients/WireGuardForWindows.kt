@@ -52,13 +52,12 @@ class WireGuardForWindows(
     override val displayName = "WireGuard"
     override val protocols = setOf(VpnProtocol.WIREGUARD)
     override val capabilities = EngineCapabilities(
-        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6),
+        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.KILL_SWITCH, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6),
     )
 
     override suspend fun checkAvailability(): EngineAvailability = withContext(Dispatchers.IO) { tunnel.availability() }
 
-    override fun validate(profile: VpnProfile): List<String> = WireGuardPlan(profile).problems.filterNot { "kill switch" in it } +
-        if (profile.network.killSwitch) listOf("The kill switch doesn't work on Windows yet. Turn it off in the profile to connect.") else emptyList()
+    override fun validate(profile: VpnProfile): List<String> = WireGuardPlan(profile).problems
 
     override fun servers(profile: VpnProfile) = WireGuardPlan(profile).peers.mapNotNull { it.endpoint?.let(NetworkSyntax::parseEndpoint)?.host }
 
@@ -78,7 +77,7 @@ class WireGuardForWindows(
                     return@flow
                 }
             }
-            session(profile, plan, keys)
+            session(profile, plan, keys, guard)
         } catch (e: WindowsException) {
             log.error("Could not run WireGuard: {}, error {}", e.what, e.code)
             emit(EngineEvent.Ended(EndReason.SYSTEM, "Windows couldn't start WireGuard (error ${e.code}). Restart the computer, or install WireGuard again."))
@@ -88,8 +87,8 @@ class WireGuardForWindows(
         }
     }.flowOn(Dispatchers.IO)
 
-    private suspend fun FlowCollector<EngineEvent>.session(profile: VpnProfile, plan: WireGuardPlan, keys: Map<SecretName, String>) {
-        val config = WireGuardConfig(plan, profile.network, ipv6Outside = probe.waysOut().ipv6 != null)
+    private suspend fun FlowCollector<EngineEvent>.session(profile: VpnProfile, plan: WireGuardPlan, keys: Map<SecretName, String>, guard: Guard?) {
+        val config = WireGuardConfig(plan, profile.network, ipv6Outside = probe.waysOut().ipv6 != null, guard)
         try {
             stopped()
             emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Creating the tunnel."))
@@ -98,17 +97,19 @@ class WireGuardForWindows(
             tunnel.forgetConfig()
             if (started.state != ServiceState.RUNNING) return emit(failure(started))
 
+            // WireGuard contacts the server only when something goes into the tunnel, which the kill switch would stop.
+            guard?.through(tunnel.name)
             emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Waiting for the server to answer."))
             if (!answered(plan)) {
                 val gone = tunnel.status()?.takeIf { it.state != ServiceState.RUNNING }
                 return emit(gone?.let(::failure) ?: UNREACHABLE)
             }
-            val info = info(plan) ?: return emit(EngineEvent.Ended(EndReason.SYSTEM, "WireGuard reported a tunnel, but Windows doesn't show it."))
+            val info = info(plan, guard) ?: return emit(EngineEvent.Ended(EndReason.SYSTEM, "WireGuard reported a tunnel, but Windows doesn't show it."))
             if (plan.coversIpv4 && profile.network.blockIpv6 && !config.exclusive && info.ipv6Bypasses) return emit(IPV6_LEAK)
             if (config.exclusive) emit(EngineEvent.Note("WireGuard for Windows blocks everything outside this VPN. To reach devices on your own network, enter it under \"Keep outside the VPN\" in the profile."))
             if (plan.coversIpv4 && !info.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
             emit(EngineEvent.Connected(info))
-            emit(watch(profile, plan, config))
+            emit(watch(profile, plan, config, guard))
         } finally {
             withContext(NonCancellable) {
                 tunnel.forgetConfig()
@@ -122,7 +123,7 @@ class WireGuardForWindows(
     }
 
     /** Reports traffic until the tunnel ends. */
-    private suspend fun FlowCollector<EngineEvent>.watch(profile: VpnProfile, plan: WireGuardPlan, config: WireGuardConfig): EngineEvent.Ended {
+    private suspend fun FlowCollector<EngineEvent>.watch(profile: VpnProfile, plan: WireGuardPlan, config: WireGuardConfig, guard: Guard?): EngineEvent.Ended {
         val meter = SilenceMeter()
         var round = 0
         while (true) {
@@ -134,7 +135,7 @@ class WireGuardForWindows(
             val now = tunnel.counters() ?: continue
             emit(EngineEvent.Traffic(now.received, now.sent, meter.responding(now.received, now.sent)))
             // Another network can bring IPv6 later.
-            if (plan.coversIpv4 && profile.network.blockIpv6 && !config.exclusive && ++round % IPV6_EVERY == 0) {
+            if (guard == null && plan.coversIpv4 && profile.network.blockIpv6 && !config.exclusive && ++round % IPV6_EVERY == 0) {
                 val way = probe.waysOut().ipv6
                 if (way != null && way != tunnel.name) return IPV6_LEAK
             }
@@ -179,12 +180,12 @@ class WireGuardForWindows(
         log.debug("Could not send into the tunnel yet: {}", e.message)
     }
 
-    private suspend fun info(plan: WireGuardPlan): TunnelInfo? {
+    private suspend fun info(plan: WireGuardPlan, guard: Guard?): TunnelInfo? {
         var best: TunnelInfo? = null
         repeat(10) {
             adapters().firstOrNull { it.device.name == tunnel.name }?.let { adapter ->
                 val ways = probe.waysOut()
-                val found = TunnelInfo(tunnel.name, adapter.device.addresses, ways.ipv4 == tunnel.name, ways.ipv6 != null && ways.ipv6 != tunnel.name, dns = adapter.dns)
+                val found = TunnelInfo(tunnel.name, adapter.device.addresses, ways.ipv4 == tunnel.name, guard == null && ways.ipv6 != null && ways.ipv6 != tunnel.name, dns = adapter.dns)
                 if (found.carriesInternet == plan.coversIpv4 && !found.ipv6Bypasses) return found
                 best = found
             }

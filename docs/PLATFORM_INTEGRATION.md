@@ -95,12 +95,33 @@ In progress. `HostSystem.kt` chooses the parts for each system, and nothing else
 | Trusted certificates | The stores of Windows |
 | Engines | See [the engines](VPN_ENGINE_INTEGRATION.md#windows) |
 | Helper programs | They are put into a job, so Windows ends them when UniVPN ends, also after a crash |
-| Administrator rights | Asked for once, to set up WireGuard: UniVPN starts itself with these rights, adds one service and ends. For AnyConnect and Fortinet asked for at each connection: a second copy of UniVPN runs OpenConnect and ends with it |
+| Administrator rights | Asked for once, to set up WireGuard: UniVPN starts itself with these rights, adds one service and ends. For AnyConnect and Fortinet asked for at each connection: a second copy of UniVPN runs OpenConnect and ends with it. For the kill switch, see [below](#kill-switch-on-windows) |
 | Proxy setting | `InternetSetOption` of WinINet, which Windows' own settings page uses too. The previous values are written down first. A second copy of UniVPN waits until the first one ends, also in a crash, and puts them back. After a power failure, a `RunOnce` entry does it at the next sign-in. A change that the user made meanwhile stays |
 
-Not there yet: IPsec with a group and the kill switch. Add VPN marks the types that can't connect.
+### Kill switch on Windows
 
-The proxy setting, AnyConnect and Fortinet are written, but **nothing of them has run on Windows yet**.
+`TrafficBlock` sets filters in the Windows Filtering Platform, which the firewall of Windows uses too. They apply to every program and to connections that are already open. The first rule that fits decides:
+
+| Rule | Traffic |
+|---|---|
+| Allowed | This computer itself |
+| Allowed | The addresses of the VPN's servers |
+| Allowed | The VPN's adapter, once the VPN is up |
+| **Blocked** | Name lookups (port 53) everywhere else, also to the router |
+| Allowed | "Keep outside the VPN", getting an address (DHCP), and the local network |
+| **Blocked** | Everything else, in both directions, IPv4 and IPv6, also from virtual machines behind this computer |
+
+- **Rights:** a second copy of UniVPN sets the filters. Windows asks once each time UniVPN is started, when a kill switch is first needed. This copy takes only three orders: block, let this adapter through, open. It lets no real network card through.
+- **Check:** UniVPN connects only after every filter is accepted and a test packet from UniVPN itself is refused. The packet goes to an address that is reserved for documentation. Every two seconds the second copy checks that the filters still exist.
+- **After a crash:** the filters stay, because they belong to no program. A key in the registry that Windows keeps only in memory says that they are there, so the next UniVPN finds them.
+- **Local network:** the second copy follows changes, for example to another Wi-Fi network.
+- **IKEv2:** the server's certificate must match the name that Windows is given, so UniVPN can't replace the name with an address. If Windows forgets the address while the internet is blocked, reconnecting fails, and you have to select **Connect** again.
+
+If the internet stays blocked, open UniVPN and select **Unblock internet**. If that doesn't work, choose **Restart** in the Start menu. **Shut down** may not be enough, because Windows' fast startup can keep the filters.
+
+Not there yet: IPsec with a group. Add VPN marks the types that can't connect.
+
+The kill switch, the proxy setting, AnyConnect and Fortinet are written, but **nothing of them has run on Windows yet**.
 
 The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows.
 

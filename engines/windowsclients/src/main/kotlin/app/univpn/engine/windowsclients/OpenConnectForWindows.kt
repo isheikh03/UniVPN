@@ -73,7 +73,7 @@ class OpenConnectForWindows internal constructor(
     override val displayName = "OpenConnect"
     override val protocols = setOf(VpnProtocol.ANYCONNECT, VpnProtocol.FORTINET)
     override val capabilities = EngineCapabilities(
-        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.MFA, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6),
+        setOf(EngineFeature.RECONNECT, EngineFeature.TRAFFIC_STATS, EngineFeature.MFA, EngineFeature.KILL_SWITCH, EngineFeature.SPLIT_TUNNEL, EngineFeature.CUSTOM_DNS, EngineFeature.IPV6),
     )
 
     override suspend fun checkAvailability(): EngineAvailability = withContext(Dispatchers.IO) { tunnel.availability() }
@@ -84,7 +84,6 @@ class OpenConnectForWindows internal constructor(
     override fun validate(profile: VpnProfile): List<String> = buildList {
         if (profile.server == null) add("Enter the server address of this profile.")
         if (profile.username.isNullOrBlank()) add("Enter a username for this profile.")
-        if (profile.network.killSwitch) add("The kill switch doesn't work on Windows yet. Turn it off in the profile to connect.")
     }
 
     override fun connect(profile: VpnProfile, credentials: CredentialSource, guard: Guard?): Flow<EngineEvent> = flow {
@@ -98,8 +97,8 @@ class OpenConnectForWindows internal constructor(
         try {
             emit(EngineEvent.Progress(ConnectionPhase.AUTHENTICATING, "Signing in to the server."))
             val authority = profile.options[FieldKeys.CA_CERTIFICATE]?.takeIf { it.isNotBlank() }?.let { files.write("ca", (it.trim() + "\n").toByteArray()) }
-            when (val result = signIn().run(profile, authority, given.getValue(SecretName.PASSWORD), credentials)) {
-                is SignInResult.Ok -> session(profile, result.session)
+            when (val result = signIn().run(profile, authority, given.getValue(SecretName.PASSWORD), credentials) { guard?.resolve(it) }) {
+                is SignInResult.Ok -> session(profile, result.session, guard)
                 is SignInResult.Stop -> emit(result.ended)
             }
         } catch (e: WindowsException) {
@@ -114,7 +113,7 @@ class OpenConnectForWindows internal constructor(
         }
     }.flowOn(Dispatchers.IO)
 
-    private suspend fun FlowCollector<EngineEvent>.session(profile: VpnProfile, signedIn: SignedIn) {
+    private suspend fun FlowCollector<EngineEvent>.session(profile: VpnProfile, signedIn: SignedIn, guard: Guard?) {
         val options = profile.network
         val request = OpenConnectRequest(
             GatewaySignIn.protocol(profile), signedIn.gateway.let { if ("://" in it) it else "https://$it" }, signedIn.fingerprint, signedIn.resolve, signedIn.cookie,
@@ -128,7 +127,7 @@ class OpenConnectForWindows internal constructor(
         val running = tunnel.start(request) ?: return emit(EngineEvent.Ended(EndReason.PERMISSION, "This type of VPN needs an administrator's permission each time it connects. Connect again and select Yes when Windows asks."))
         try {
             emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Starting the connection."))
-            emit(follow(profile, running))
+            emit(follow(profile, running, guard))
         } finally {
             withContext(NonCancellable) {
                 try { running.close() } catch (e: IOException) { log.warn("The VPN did not end properly: {}", e.message) }
@@ -136,7 +135,7 @@ class OpenConnectForWindows internal constructor(
         }
     }
 
-    private suspend fun FlowCollector<EngineEvent>.follow(profile: VpnProfile, running: RunningOpenConnect): EngineEvent.Ended {
+    private suspend fun FlowCollector<EngineEvent>.follow(profile: VpnProfile, running: RunningOpenConnect, guard: Guard?): EngineEvent.Ended {
         val said = ArrayDeque<String>()
         var tunnel: TunnelInfo? = null
         var away = false
@@ -153,7 +152,7 @@ class OpenConnectForWindows internal constructor(
                 }
                 counters(name)?.let { emit(EngineEvent.Traffic(it.received, it.sent, !away && meter.responding(it.received, it.sent))) }
                 // Another network can bring IPv6 later.
-                if (profile.network.allTraffic && profile.network.blockIpv6 && ++round % IPV6_EVERY == 0) probe.waysOut().ipv6.let { if (it != null && it != name) return IPV6_LEAK }
+                if (guard == null && profile.network.allTraffic && profile.network.blockIpv6 && ++round % IPV6_EVERY == 0) probe.waysOut().ipv6.let { if (it != null && it != name) return IPV6_LEAK }
                 continue
             }
             val line = news.getOrNull() ?: return ended(said, connected = tunnel != null)
@@ -168,7 +167,7 @@ class OpenConnectForWindows internal constructor(
                     return EngineEvent.Ended(EndReason.SYSTEM, "The server accepted your sign-in, but Windows couldn't set up the VPN ($text).")
                 }
                 "up" -> {
-                    val found = info(profile, text) ?: return EngineEvent.Ended(EndReason.SYSTEM, "OpenConnect reported a connection, but Windows doesn't show it.")
+                    val found = info(profile, text, guard) ?: return EngineEvent.Ended(EndReason.SYSTEM, "OpenConnect reported a connection, but Windows doesn't show it.")
                     if (profile.network.allTraffic && profile.network.blockIpv6 && found.ipv6Bypasses) return IPV6_LEAK
                     tunnel = found
                     if (profile.network.allTraffic && !found.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
@@ -179,12 +178,12 @@ class OpenConnectForWindows internal constructor(
     }
 
     /** Reads back from Windows what the connection really does. Addresses and routes can take a moment. */
-    private suspend fun info(profile: VpnProfile, name: String): TunnelInfo? {
+    private suspend fun info(profile: VpnProfile, name: String, guard: Guard?): TunnelInfo? {
         var best: TunnelInfo? = null
         repeat(ADDRESS_TRIES) {
             adapters().firstOrNull { it.device.name == name && it.device.addresses.any { a -> !a.startsWith("fe80:") } }?.let { adapter ->
                 val ways = probe.waysOut()
-                val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, ways.ipv6 != null && ways.ipv6 != name, dns = adapter.dns)
+                val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, guard == null && ways.ipv6 != null && ways.ipv6 != name, dns = adapter.dns)
                 if (found.carriesInternet == profile.network.allTraffic && !found.ipv6Bypasses) return found
                 best = found
             }
