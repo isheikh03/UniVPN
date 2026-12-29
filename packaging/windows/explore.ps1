@@ -1,30 +1,93 @@
-# Dials the servers of the VPN lab with Windows' own tools, to compare with what UniVPN does. Only for a throwaway Windows.
+# Tries ways to use the VPN client of Windows with the servers of the VPN lab, whose passwords are public. Only for a throwaway Windows.
 $ErrorActionPreference = 'Continue'
 $env:WSL_UTF8 = '1'
 function Note($title, $text) { if ($text.Length -gt 3800) { $text = $text.Substring(0, 3800) }; "::notice title=$title::" + $text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A') }
 function Lab($command) { (wsl.exe -d Ubuntu-24.04 -u root -- bash -c $command 2>&1 | ForEach-Object { "$_" }) -join "`n" }
-$book = "$env:APPDATA\Microsoft\Network\Connections\Pbk\rasphone.pbk"
-Add-VpnConnection -Name ref-ikev2 -ServerAddress vpn.lab.test -TunnelType Ikev2 -AuthenticationMethod Eap -EncryptionLevel Required -Force
-Add-VpnConnection -Name ref-sstp -ServerAddress sstp.lab.test -TunnelType Sstp -AuthenticationMethod MSChapv2 -EncryptionLevel Required -Force
-Add-VpnConnection -Name ref-l2tp -ServerAddress vpn.lab.test -TunnelType L2tp -L2tpPsk 'lab shared key' -AuthenticationMethod MSChapv2 -EncryptionLevel Required -Force
-$lines = Get-Content $book
-Note 'Entries Windows makes' (($lines | Where-Object { $_ -match '^\[|^(VpnStrategy|DataEncryption|CustomAuth|AuthRestr|IpPrior|Ipv6Prior|IpNBT|Ipv6?Interface|ExcludedProtocols|PreferredDevice|LcpExt|SwCompr|NegotiateM|UseRas|Type|BaseProtocol|ShareMs|BindMs|ms_|Options|DisableIKE|UseCountry|AlwaysOn|NumCustom|PlumbIKE|CacheCred)' }) -join "`n")
-$text = ''
-foreach ($split in $true, $false) {
-  foreach ($kind in 'ref-sstp', 'ref-l2tp', 'ref-ikev2') {
-    Set-VpnConnection -Name $kind -SplitTunneling $split -Force
-    foreach ($try in 1, 2) {
-      $time = Get-Date
-      $answer = (rasdial.exe $kind sam right-Pass1 2>&1 | Where-Object { "$_".Trim() } | Select-Object -Last 3) -join ' / '
-      $text += "$kind split=$split try=$try code=$LASTEXITCODE after $([int]((Get-Date) - $time).TotalSeconds) s: $answer`n"
-      if (!$LASTEXITCODE) { $text += "   " + ((Get-NetIPAddress -InterfaceAlias $kind -ErrorAction SilentlyContinue | ForEach-Object IPAddress) -join ', ') + "`n" }
-      rasdial.exe $kind /disconnect | Out-Null
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Threading; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class Ras {
+  const string D = "rasapi32.dll"; const CharSet U = CharSet.Unicode;
+  [DllImport(D, CharSet = U)] static extern int RasSetEntryPropertiesW(string book, string name, byte[] e, int size, IntPtr d, int n);
+  [DllImport(D, CharSet = U)] static extern int RasDeleteEntryW(string book, string name);
+  [DllImport(D, CharSet = U)] static extern int RasSetCredentialsW(string book, string name, byte[] c, bool clear);
+  [DllImport(D, CharSet = U)] static extern int RasSetCustomAuthDataW(string book, string name, byte[] data, int size);
+  [DllImport(D, CharSet = U)] static extern int RasGetEapUserIdentityW(string book, string name, int flags, IntPtr window, out IntPtr identity);
+  [DllImport(D, CharSet = U)] static extern int RasDialW(IntPtr ext, string book, byte[] p, int kind, Step step, ref IntPtr c);
+  [DllImport(D)] static extern int RasHangUpW(IntPtr c);
+  [DllImport(D)] static extern int RasGetConnectStatusW(IntPtr c, byte[] s);
+  [DllImport("eappcfg.dll")] static extern int EapHostPeerCredentialsXml2Blob(int flags, IntPtr node, int size, byte[] config, out int outSize, out IntPtr blob, byte[] type, out IntPtr error);
+  [DllImport(D, CharSet = U)] static extern int RasGetEntryPropertiesW(string book, string name, byte[] e, ref int size, IntPtr d, IntPtr n);
+  delegate void Step(int message, int state, int error);
+  static void Put(byte[] b, int at, int v) { BitConverter.GetBytes(v).CopyTo(b, at); }
+  static void Put(byte[] b, int at, string v) { Encoding.Unicode.GetBytes(v).CopyTo(b, at); }
+  static readonly byte[] Custom = Convert.FromHexString("314442431A00000008000000010000000000000000000000");
+  public static string Try(string book, string name, string server, int strategy, string device, int options, int more, bool custom, bool save, string how, IntPtr node, bool keep, int wait) {
+    var text = new StringBuilder(); var e = new byte[6724]; int r; int had = 6724; Put(e, 0, 6724);
+    if (keep) { r = RasGetEntryPropertiesW(book, name, e, ref had, IntPtr.Zero, IntPtr.Zero); if (r != 0) { text.Append("(new entry) "); e = new byte[6724]; } }
+    Put(e, 0, 6724); Put(e, 4, options); Put(e, 38, server); Put(e, 324, 12); Put(e, 328, 1); Put(e, 1892, "vpn"); Put(e, 1926, device);
+    Put(e, 3496, 2); Put(e, 3500, 1); if (strategy == 7) Put(e, 3504, 26); Put(e, 4044, strategy); Put(e, 4048, more);
+    r = RasSetEntryPropertiesW(book, name, e, e.Length, IntPtr.Zero, 0); if (r != 0) text.Append("entry=" + r + " ");
+    if (custom) { r = RasSetCustomAuthDataW(book, name, Custom, Custom.Length); if (r != 0) text.Append("custom=" + r + " "); }
+    if (save) { var c = new byte[1068]; Put(c, 0, 1068); Put(c, 4, 3); Put(c, 8, "sam"); Put(c, 522, "right-Pass1"); r = RasSetCredentialsW(book, name, c, false); if (r != 0) text.Append("credentials=" + r + " "); }
+    if (strategy == 3) { var c = new byte[1068]; Put(c, 0, 1068); Put(c, 4, 16); Put(c, 522, "lab shared key"); r = RasSetCredentialsW(book, name, c, false); if (r != 0) text.Append("key=" + r + " "); }
+    var p = new byte[2120]; Put(p, 0, 2120); Put(p, 4, name); Put(p, 1034, "sam"); Put(p, 1548, "right-Pass1");
+    IntPtr ext = IntPtr.Zero, blob = IntPtr.Zero; int size = 0;
+    if (how == "identity") {
+      IntPtr id; r = RasGetEapUserIdentityW(book, name, 2, IntPtr.Zero, out id); text.Append("identity=" + r + " ");
+      if (r == 0) { size = Marshal.ReadInt32(id, 516); blob = id + 520; text.Append("user=" + Marshal.PtrToStringUni(id) + " size=" + size + " "); }
     }
+    if (how == "xml") {
+      IntPtr error; r = EapHostPeerCredentialsXml2Blob(0, node, 0, null, out size, out blob, new byte[16], out error); text.Append("xml=" + r.ToString("x") + " size=" + size + " ");
+      if (r == 0) { var b = new byte[Math.Min(size, 64)]; Marshal.Copy(blob, b, 0, b.Length); text.Append(Convert.ToHexString(b) + " "); }
+    }
+    if (blob != IntPtr.Zero) { ext = Marshal.AllocHGlobal(60); for (int i = 0; i < 60; i++) Marshal.WriteByte(ext, i, 0); Marshal.WriteInt32(ext, 0, 60); Marshal.WriteInt32(ext, 32, size); Marshal.WriteInt64(ext, 36, blob.ToInt64()); }
+    var done = new ManualResetEvent(false); var steps = new List<string>(); int last = -1;
+    Step step = (m, s, x) => { lock (steps) steps.Add(s + (x == 0 ? "" : ":" + x)); if (x != 0 || s >= 0x2000) { last = x; done.Set(); } };
+    IntPtr conn = IntPtr.Zero; var time = DateTime.Now;
+    r = RasDialW(ext, book, p, 0, step, ref conn);
+    if (r != 0) text.Append("dial=" + r + " "); else if (!done.WaitOne(40000)) text.Append("timeout ");
+    text.Append((last == 0 ? "CONNECTED" : "failed") + " after " + (int)(DateTime.Now - time).TotalMilliseconds + " ms, steps "); lock (steps) text.Append(string.Join(" ", steps));
+    if (conn != IntPtr.Zero) { RasHangUpW(conn); for (int i = 0; i < 200; i++) { var s = new byte[608]; Put(s, 0, 608); if (RasGetConnectStatusW(conn, s) != 0) break; Thread.Sleep(50); } }
+    GC.KeepAlive(step); if (!keep) RasDeleteEntryW(book, name); Thread.Sleep(wait); return text.ToString();
   }
 }
-Note 'rasdial' $text
-Note 'Windows log' ((Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'RasClient' } -MaxEvents 14 -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object { $_.Message -replace '\s+', ' ' -replace 'CoId=\{.*?\}: ', '' }) -join "`n")
-Note 'IKEv2 on the server' (Lab "docker exec univpn-lab-vpn grep -E '\[(IKE|ENC|NET)\]' /var/log/charon.log | grep -A200 'IKE_SA_INIT' | grep -vE 'keep alive' | cut -c1-150 | head -n 40")
-Note 'PPP on the server' (Lab "docker exec univpn-lab-vpn tail -n 40 /var/log/pppd.log; docker exec univpn-lab-sstp sh -c 'ls /usr/vpnserver/server_log /var/log/vpnserver 2>/dev/null; tail -n 40 /usr/vpnserver/server_log/*.log 2>/dev/null' | cut -c1-200 | tail -n 30")
-foreach ($kind in 'ref-sstp', 'ref-l2tp', 'ref-ikev2') { Remove-VpnConnection -Name $kind -Force }
+'@
+$xml = @'
+<EapHostUserCredentials xmlns="http://www.microsoft.com/provisioning/EapHostUserCredentials" xmlns:eapCommon="http://www.microsoft.com/provisioning/EapCommon" xmlns:baseEap="http://www.microsoft.com/provisioning/BaseEapMethodUserCredentials"><EapMethod><eapCommon:Type>26</eapCommon:Type><eapCommon:AuthorId>0</eapCommon:AuthorId></EapMethod><Credentials xmlns:eapUser="http://www.microsoft.com/provisioning/EapUserPropertiesV1" xmlns:baseEap="http://www.microsoft.com/provisioning/BaseEapUserPropertiesV1" xmlns:MsChapV2="http://www.microsoft.com/provisioning/MsChapV2UserPropertiesV1"><baseEap:Eap><baseEap:Type>26</baseEap:Type><MsChapV2:EapType><MsChapV2:Username>sam</MsChapV2:Username><MsChapV2:Password>right-Pass1</MsChapV2:Password><MsChapV2:LogonDomain></MsChapV2:LogonDomain></MsChapV2:EapType></baseEap:Eap></Credentials></EapHostUserCredentials>
+'@
+$node = [IntPtr]::Zero
+try {
+  $document = New-Object -ComObject Msxml2.DOMDocument.6.0
+  $document.async = $false
+  if (!$document.loadXML($xml)) { "XML: $($document.parseError.reason)" }
+  $unknown = [Runtime.InteropServices.Marshal]::GetIUnknownForObject($document.documentElement)
+  $iid = [Guid]'2933BF80-7B36-11D2-B20E-00C04F983E60'
+  [Runtime.InteropServices.Marshal]::QueryInterface($unknown, [ref]$iid, [ref]$node) | Out-Null
+} catch { "XML: $_" }
+$book = "$env:TEMP\explore.pbk"
+New-Item -ItemType File -Force $book | Out-Null
+$ike = 'WAN Miniport (IKEv2)'
+$text = ''
+foreach ($t in @(
+    @('as UniVPN', 0x21000, 5, $false, $false, ''), @('custom data', 0x21000, 5, $true, $false, ''), @('saved', 0x21000, 5, $false, $true, ''),
+    @('custom data, saved', 0x21000, 5, $true, $true, ''), @('identity', 0x21000, 5, $true, $false, 'identity'), @('saved, identity', 0x21000, 5, $true, $true, 'identity'),
+    @('xml', 0x21000, 5, $true, $false, 'xml'), @('xml without custom data', 0x21000, 5, $false, $false, 'xml'), @('no more options, custom data', 0x20000, 0, $true, $false, ''))) {
+  $text += "$($t[0]): " + [Ras]::Try($book, 'try ike', 'vpn.lab.test', 7, $ike, $t[1], $t[2], $t[3], $t[4], $t[5], $node, $false, 0) + "`n"
+}
+Note 'IKEv2 variants' $text
+Note 'IKEv2 on the server' (Lab "docker exec univpn-lab-vpn grep -vE 'keep alive|\[(KNL|MGR|JOB|LIB|DMN)\]' /var/log/charon.log | tail -n 60 | cut -c1-170")
+foreach ($kind in @(@('L2TP', 3, 'vpn.lab.test', 0x10), @('SSTP', 5, 'sstp.lab.test', 0))) {
+  $text = ''
+  foreach ($t in @(@('new entry each time', 0x20001400, 5, $false, 0), @('new entry, 3 s pause', 0x20001400, 5, $false, 3000), @('same entry', 0x20001400, 5, $true, 0), @('new entry, options like rasdial', 0x20001000, 0, $false, 0))) {
+    foreach ($all in $false, $true, $false, $true, $true, $true) {
+      $options = $t[1]; $more = $t[2] -bor $kind[3]
+      if ($all) { $options = $options -bor 0x10; $more = $more -bor 0x2000 }
+      $text += "$($t[0]) all=$all`: " + [Ras]::Try($book, "try $($kind[0]) $($t[3])", $kind[2], $kind[1], "WAN Miniport ($($kind[0]))", $options, $more, $false, $false, '', [IntPtr]::Zero, $t[3], $t[4]) + "`n"
+    }
+  }
+  Note "$($kind[0]) variants" $text
+}
+Note 'PPP on the server' (Lab "docker exec univpn-lab-vpn tail -n 400 /var/log/pppd.log | grep -vE 'Connect time|Sent |Using interface|Modem' | uniq -c | tail -n 70")
+Note 'SSTP on the server' (Lab "docker exec univpn-lab-sstp sh -c 'find / -name *.log -path *server_log* 2>/dev/null | xargs tail -n 45' | cut -c1-230")
+Note 'Windows log' ((Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'RasClient' } -MaxEvents 90 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'fail|error' } | Sort-Object TimeCreated | ForEach-Object { $_.Message -replace '\s+', ' ' -replace 'CoId=\{.*?\}: ', '' } | Select-Object -Unique) -join "`n")
 exit 0

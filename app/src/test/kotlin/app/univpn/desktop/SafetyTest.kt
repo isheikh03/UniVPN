@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
 import org.junit.jupiter.api.condition.OS
 import java.nio.file.attribute.AclFileAttributeView
 import ch.qos.logback.classic.LoggerContext
+import ch.qos.logback.classic.util.ContextInitializer
 
 class SafetyTest {
     @Test
@@ -38,7 +39,9 @@ class SafetyTest {
         LoggerFactory.getLogger("app.univpn.Test").error("password=hunter2", IllegalStateException("token=hunter2"))
         val text = Files.readString(dir.resolve("univpn.log"))
         // Windows can't delete a file that is still open.
-        (LoggerFactory.getILoggerFactory() as LoggerContext).reset()
+        val context = LoggerFactory.getILoggerFactory() as LoggerContext
+        context.reset()
+        ContextInitializer(context).autoConfig() // For the tests after this one.
         assertTrue("IllegalStateException" in text)
         assertFalse("hunter2" in text, text)
     }
