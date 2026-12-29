@@ -100,6 +100,13 @@ class RemoteAccessEngineTest {
     }
 
     @Test
+    fun `a wrong password for IKEv2 can be typed again`() {
+        fun explained(protocol: VpnProtocol) = engine(FakeWindows(), protocol).explain(645, reached = true)
+        assertTrue(explained(VpnProtocol.IKEV2).canAskAgain)
+        assertEquals(EndReason.SYSTEM, explained(VpnProtocol.L2TP).reason)
+    }
+
+    @Test
     fun `is never shown as connected when Windows doesn't say so`() {
         for ((error, reason) in mapOf(691 to EndReason.AUTHENTICATION, 809 to EndReason.UNREACHABLE, 0x800B0109.toInt() to EndReason.CONFIGURATION, 868 to EndReason.UNREACHABLE, 649 to EndReason.PERMISSION, 777 to EndReason.SYSTEM)) {
             val windows = FakeWindows(up[0], up[1], DialStep(DialStep.AUTHENTICATE, error))

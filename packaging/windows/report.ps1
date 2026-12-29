@@ -25,6 +25,7 @@ if ($env:UNIVPN_LAB -and $count.failed) {
   $env:WSL_UTF8 = '1'
   function Lab($title, $command) { Note 'notice' $title ((wsl.exe -d Ubuntu-24.04 -u root -- bash -c $command 2>&1 | ForEach-Object { "$_" }) -join "`n") }
   Lab 'IPsec server' "docker exec univpn-lab-vpn tail -n 400 /var/log/charon.log | grep -vE 'sending keep alive|\[CFG\].*(stroke|loaded|loading)' | cut -c1-170 | tail -n 32"
+  Lab 'IPsec sign-ins' "docker exec univpn-lab-vpn grep -E 'EAP|peer config|constraint|established between' /var/log/charon.log | cut -c1-150 | tail -n 30"
   Lab 'L2TP server' "docker exec univpn-lab-vpn tail -n 25 /var/log/xl2tpd.log; docker exec univpn-lab-vpn ip -s xfrm state | head -30"
   Lab 'OpenVPN and WireGuard servers' "docker exec univpn-lab-vpn tail -n 25 /var/log/openvpn.log; docker exec univpn-lab-vpn wg show wg0 | grep -v key"
 }

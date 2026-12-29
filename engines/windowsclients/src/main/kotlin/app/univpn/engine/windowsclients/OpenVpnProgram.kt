@@ -46,12 +46,23 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
         else EngineAvailability.Missing("OpenVPN isn't installed", "Download \"OpenVPN Community\" from openvpn.net/community and install it. Then come back here.")
     }
 
+    /** While the service tidies up after another OpenVPN, it can drop a new request without reading it. So this asks again for a while. */
     override fun start(folder: Path, options: List<String>, input: String): RunningOpenVpn {
-        val connection = try {
-            RandomAccessFile(pipe, "rw")
-        } catch (_: FileNotFoundException) {
-            throw OpenVpnStartException("OpenVPN's background service isn't running. Restart the computer, or install OpenVPN again.")
+        val end = System.nanoTime() + PATIENCE
+        while (true) {
+            try {
+                return request(folder, options, input)
+            } catch (e: IOException) {
+                if (e is OpenVpnStartException || System.nanoTime() > end) {
+                    throw if (e is FileNotFoundException) OpenVpnStartException("OpenVPN's background service isn't running. Restart the computer, or install OpenVPN again.") else e
+                }
+                Thread.sleep(100)
+            }
         }
+    }
+
+    private fun request(folder: Path, options: List<String>, input: String): RunningOpenVpn {
+        val connection = RandomAccessFile(pipe, "rw")
         try {
             // Three texts in one message, each with a zero at the end. The service keeps OpenVPN's input open for good, so
             // OpenVPN would wait for more. Windows programs take this character as the end of a text.
@@ -85,6 +96,7 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
             throw OpenVpnStartException("OpenVPN's background service couldn't start the VPN (error ${lines[0].take(12).ifEmpty { "unknown" }}).")
         }
 
+        private const val PATIENCE = 3_000_000_000L
         private const val END_OF_TEXT = '\u001a'
         private const val ACCESS_DENIED = 5L
     }

@@ -105,7 +105,8 @@ class WindowsRemoteAccess(private val phonebook: Path) : RemoteAccess {
     override fun clear() {
         if (Files.notExists(phonebook)) return
         entries().forEach(::remove)
-        Files.delete(phonebook)
+        // Windows may have removed the empty list itself.
+        Files.deleteIfExists(phonebook)
     }
 
     private fun entries(): List<String> = Arena.ofConfined().use { arena ->

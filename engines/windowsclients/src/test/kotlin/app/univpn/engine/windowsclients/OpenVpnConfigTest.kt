@@ -6,6 +6,7 @@ import app.univpn.domain.SecretName
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
 import app.univpn.platform.windows.Elevation
+import java.nio.file.Files
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -90,6 +91,23 @@ class OpenVpnConfigTest {
         }.needsPermission)
         assertFalse(assertFailsWith<OpenVpnStartException> { OpenVpnService.pid("0x00000002\nCreateProcess\nnot found") }.needsPermission)
         assertFailsWith<OpenVpnStartException> { OpenVpnService.pid("") }
+    }
+
+    @Test
+    fun `asks the service again while it is busy`() {
+        val folder = Files.createTempDirectory("pipe")
+        val pipe = folder.resolve("later/pipe")
+        fun start() = assertFailsWith<OpenVpnStartException> { OpenVpnService(pipe = "$pipe").start(folder, emptyList(), "") }.message
+        try {
+            assertTrue("isn't running" in start())
+            Thread.ofVirtual().start { Thread.sleep(300); Files.createDirectory(pipe.parent) }
+            // An ordinary file takes the request, but has no answer.
+            assertTrue("couldn't start" in start())
+        } finally {
+            Files.deleteIfExists(pipe)
+            Files.deleteIfExists(pipe.parent)
+            Files.delete(folder)
+        }
     }
 
     @Test

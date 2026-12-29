@@ -250,7 +250,7 @@ class OpenVpnForWindows(
         /** Reads back from Windows what the connection really does. Routes can take a moment. */
         private suspend fun tunnel(addresses: List<String>): TunnelInfo? {
             var best: TunnelInfo? = null
-            repeat(10) {
+            repeat(ADDRESS_TRIES) {
                 val adapter = adapters().firstOrNull { a -> a.device.addresses.any { it.substringBefore('/') in addresses } }
                 if (adapter != null) {
                     val name = adapter.device.name
@@ -316,6 +316,7 @@ class OpenVpnForWindows(
         private const val START_TRIES = 60
         private const val STOP_TRIES = 30
         private const val START_PAUSE = 200L
+        private const val ADDRESS_TRIES = 40
         private const val IPV6_EVERY = 10
         private val STATIC = Regex(" SC:(\\d+),")
         private val DYNAMIC = Regex("\\['CRV1:([^:]*):([^:]*):[^:]*:(.*)'")

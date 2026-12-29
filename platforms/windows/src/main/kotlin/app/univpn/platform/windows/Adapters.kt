@@ -75,7 +75,7 @@ object Adapters {
         val name = adapter.pointer(72).wideText().orEmpty()
         val description = adapter.pointer(64).wideText().orEmpty()
         val metric = adapter.int(216).toUInt().toLong()
-        val addresses = chain(adapter.pointer(24), 64).mapNotNull { a -> address(a)?.let { "$it/${a.get(ValueLayout.JAVA_BYTE, 56).toUByte()}" } }
+        val addresses = chain(adapter.pointer(24), 64).filter { it.int(40) != STILL_CHECKED }.mapNotNull { a -> address(a)?.let { "$it/${a.get(ValueLayout.JAVA_BYTE, 56).toUByte()}" } }
         val gateways = chain(adapter.pointer(208), 32).mapNotNull(::address)
         Adapter(
             NetworkDevice(
@@ -104,6 +104,9 @@ object Adapters {
     }
 
     private const val LOOPBACK = 24
+
+    /** Windows first asks around whether another computer has a new address. Until then nothing can use it. */
+    private const val STILL_CHECKED = 1
 
     /** Tunnels of VPN programs call themselves all kinds of things, so their description decides too. */
     internal fun kind(type: Int, description: String): DeviceKind = when {

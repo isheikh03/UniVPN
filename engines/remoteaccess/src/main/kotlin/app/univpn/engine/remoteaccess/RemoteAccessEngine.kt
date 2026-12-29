@@ -210,6 +210,8 @@ class RemoteAccessEngine(
         val sstp = kind == RemoteAccessKind.SSTP
         return when (error) {
             691 -> EngineEvent.Ended(EndReason.AUTHENTICATION, "The server didn't accept your sign-in details.", canAskAgain = true)
+            // For IKEv2, Windows answers a wrong password with "internal authentication error".
+            645 if kind == RemoteAccessKind.IKEV2 -> EngineEvent.Ended(EndReason.AUTHENTICATION, "Windows couldn't sign you in. Check your username and password.", canAskAgain = true)
             646 -> EngineEvent.Ended(EndReason.PERMISSION, "Your account may not sign in at this time of the day.")
             647 -> EngineEvent.Ended(EndReason.PERMISSION, "Your account is disabled. Ask your administrator.")
             648, 709 -> EngineEvent.Ended(EndReason.PERMISSION, "Your password has expired. Change it, then connect again.")
