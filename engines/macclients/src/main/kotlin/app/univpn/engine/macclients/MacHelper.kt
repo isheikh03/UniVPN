@@ -107,6 +107,8 @@ class MacHelper internal constructor(
             try {
                 write((lines.joinToString("\n") + "\n").toByteArray())
             } catch (_: IOException) {
+                // The end of the answers can come a moment later, and the next connection must not use this line.
+                isOpen = false
                 throw HelperException("The part with administrator rights has ended")
             }
             val answer = answers.poll(PATIENCE, TimeUnit.SECONDS)

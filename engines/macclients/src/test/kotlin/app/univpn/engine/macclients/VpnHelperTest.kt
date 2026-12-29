@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Timeout
+import java.io.IOException
+import java.io.OutputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -36,6 +40,18 @@ class VpnHelperTest {
         assertFailsWith<HelperException> { while (true) helper.ask("counters") }
         assertNull(helper.prepare(nobody))
         assertEquals(2, asked)
+    }
+
+    @Test
+    fun `a helper that takes no more orders isn't used again, even before its answers end`() = runBlocking {
+        val silent = PipedInputStream(PipedOutputStream())
+        val gone = object : OutputStream() { override fun write(b: Int) = throw IOException("gone") }
+        var started = 0
+        val helper = MacHelper(null) { started++; AdministratorLine(silent, gone) { } }
+        assertNull(helper.prepare(nobody))
+        assertFailsWith<HelperException> { helper.ask("counters") }
+        assertNull(helper.prepare(nobody))
+        assertEquals(2, started)
     }
 
     @Test
