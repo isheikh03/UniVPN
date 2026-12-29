@@ -18,8 +18,8 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 
 | Step | Content | Status |
 |---|---|---|
-| 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. The app runs under Wine; the tests on a real Windows are next |
-| 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | Planned |
+| 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. SSH tunnels and the installer from GitHub passed on a real Windows. Proxies had no real server there yet |
+| 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | Being tested. All three connected on a real Windows. Reconnecting quickly can fail, and the fix for that is not proven yet |
 | 3 | OpenVPN and WireGuard, which need a small service with administrator rights | Planned |
 | 4 | Kill switch, company VPNs, the proxy setting of Windows | Planned |
 

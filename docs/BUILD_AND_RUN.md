@@ -16,6 +16,7 @@
 | `UNIVPN_LIVE_TESTS=1 ./gradlew :app:test --tests '*Live*'` | Connects this computer to a temporary VPN server in Docker. See below |
 | `scripts/vpn-lab/lab.sh up`, then `test`, `test-sstp` and `down` | Tests all VPN types in a closed network. See below |
 | `packaging/linux/build.sh` | Builds the `.deb`, `.rpm` and AppImage into `build/packages`. Needs Docker |
+| `packaging/windows/build.sh` | Builds the Windows installer on Linux, into the same folder. Run it after the Linux one, so that `SHA256SUMS` lists both. Needs Docker, and downloads the Java for Windows the first time |
 | `packaging/linux/test.sh [folder]` | Installs, starts, upgrades and removes them on eight distributions, in containers. The folder holds older packages to upgrade from |
 | `scripts/libraries.py check` | Looks up known vulnerabilities of all shipped libraries at osv.dev. Sends only their names and versions |
 | `scripts/libraries.py notices` | Updates `packaging/THIRD-PARTY.txt`, the licenses of these libraries |
@@ -51,7 +52,7 @@ This does not separate the keyring. Passwords you save still go to your own keyr
 1. Raise `univpn.version` in `gradle.properties`.
 2. Run `./gradlew clean check`, the live tests and the VPN lab.
 3. Run `scripts/libraries.py check` and `scripts/libraries.py notices`.
-4. Run `UNIVPN_SIGNING_KEY=<your GPG key> packaging/linux/build.sh`. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`.
+4. Run `UNIVPN_SIGNING_KEY=<your GPG key> packaging/linux/build.sh`. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`. The Windows build changes `SHA256SUMS`, so sign it again after that: `gpg --armor --detach-sign build/packages/SHA256SUMS`.
 5. Run `packaging/linux/test.sh` with a folder of the last release's packages.
 6. Publish the packages with both files, and your public key in a second place.
 

@@ -106,7 +106,7 @@ object LinuxHost : HostSystem {
 object WindowsHost : HostSystem {
     override val paths get() = AppPaths.forWindows()
     override val vaultName = "Windows Credential Manager"
-    override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. The other VPN types can be saved, but not connected yet."
+    override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. IKEv2, L2TP and SSTP are still being tested and can fail. The other VPN types can be saved, but not connected yet."
     override fun openRunning() = SecondStart.request(paths.data)
 
     override fun module(paths: AppPaths): Module = module {

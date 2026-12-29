@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.flow
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Stands in for a VPN in UI tests. The only password it accepts is "right". */
-class ScriptedEngine : VpnEngine {
+class ScriptedEngine(private val ipv6Bypasses: Boolean = true, private val traffic: EngineEvent.Traffic = EngineEvent.Traffic(2_048, 1_024, true)) : VpnEngine {
     val checks = AtomicInteger()
     val responding = MutableStateFlow(true)
     @Volatile var installed = true
@@ -44,8 +44,8 @@ class ScriptedEngine : VpnEngine {
         when (password?.consume { String(it) }) {
             null -> emit(EngineEvent.Ended(EndReason.CANCELLED, "Cancelled."))
             "right" -> {
-                emit(EngineEvent.Connected(TunnelInfo("tun0", listOf("10.8.0.6"), carriesInternet = true, ipv6Bypasses = true)))
-                responding.collect { emit(EngineEvent.Traffic(2_048, 1_024, it)) }
+                emit(EngineEvent.Connected(TunnelInfo("tun0", listOf("10.8.0.6"), carriesInternet = true, ipv6Bypasses = ipv6Bypasses)))
+                responding.collect { emit(traffic.copy(responding = it)) }
             }
             else -> emit(EngineEvent.Ended(EndReason.AUTHENTICATION, "The server didn't accept your sign-in details.", canAskAgain = true))
         }
