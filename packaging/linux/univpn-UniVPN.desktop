@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=UniVPN
+GenericName=VPN client
+Comment=Simple, secure VPN client
+Exec=UniVPN
+Icon=univpn
+Terminal=false
+Categories=Network;
+Keywords=vpn;openvpn;wireguard;proxy;ssh;tunnel;
+StartupWMClass=univpn-UniVPN

@@ -1,0 +1,72 @@
+# Build and run
+
+## Requirements
+
+- Linux on x86-64.
+- Java 17 or newer to start Gradle. JDK 25 is downloaded on first use.
+- For the packages: Docker without `sudo`.
+
+## Commands
+
+| Command | Result |
+|---|---|
+| `./gradlew :app:run` | Runs from source |
+| `./gradlew check` | Runs all automated tests, without a display |
+| `./gradlew :infrastructure:security:keyringTest` | Tests the vault with a temporary keyring. Needs `gnome-keyring-daemon`, `dbus-run-session` and `busctl` |
+| `UNIVPN_LIVE_TESTS=1 ./gradlew :app:test --tests '*Live*'` | Connects this computer to a temporary VPN server in Docker. See below |
+| `scripts/vpn-lab/lab.sh up`, then `test`, `test-sstp` and `down` | Tests all VPN types in a closed network. See below |
+| `packaging/linux/build.sh` | Builds the `.deb`, `.rpm` and AppImage into `build/packages`. Needs Docker |
+| `packaging/linux/test.sh [folder]` | Installs, starts, upgrades and removes them on eight distributions, in containers. The folder holds older packages to upgrade from |
+| `scripts/libraries.py check` | Looks up known vulnerabilities of all shipped libraries at osv.dev. Sends only their names and versions |
+| `scripts/libraries.py notices` | Updates `packaging/THIRD-PARTY.txt`, the licenses of these libraries |
+| `./gradlew :app:renderIcon` | Redraws the icon files |
+
+### Live tests
+
+They need Docker without `sudo`, NetworkManager with the OpenVPN plugin, and a `docker0` bridge. Each test creates a real, temporary connection. Only the test networks `10.213.77.0/24`, `10.213.78.0/24` and `fd77:78::/64` are routed, saved connections are not touched, and the containers are removed at the end. The servers are in `scripts/openvpn-test-server`, `scripts/wireguard-test-server` and `scripts/proxy-test-server`.
+
+### VPN lab
+
+`scripts/vpn-lab` builds a small closed network from Docker containers: a client with its own NetworkManager, a router, the VPN servers and a website. Your computer's connections are not used or changed. It needs Docker without `sudo`; the containers get network administration rights inside their own network only.
+
+- `lab.sh test` runs everything, which takes about 11 minutes. `lab.sh test "kill switch"` runs the tests with that text in their name.
+- The router records what leaves the client, so the tests can prove that nothing goes around the VPN.
+- `lab.sh test-sstp` uses a small virtual machine, because SSTP needs a kernel module that containers can't load. It needs `/dev/kvm`.
+- Fortinet has no free server. `server/fortinet.py` plays one.
+- L2TP and IPsec make your computer's kernel load its standard modules for them. They stay until a restart and do nothing by themselves.
+- Keep the lab closed: its accounts and keys are public.
+
+### Separate data
+
+To keep test data apart from your own profiles:
+
+```bash
+XDG_DATA_HOME=/tmp/univpn-dev ./gradlew :app:run
+```
+
+This does not separate the keyring. Passwords you save still go to your own keyring, under "UniVPN".
+
+## Making a release
+
+1. Raise `univpn.version` in `gradle.properties`.
+2. Run `./gradlew clean check`, the live tests and the VPN lab.
+3. Run `scripts/libraries.py check` and `scripts/libraries.py notices`.
+4. Run `UNIVPN_SIGNING_KEY=<your GPG key> packaging/linux/build.sh`. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`.
+5. Run `packaging/linux/test.sh` with a folder of the last release's packages.
+6. Publish the packages with both files, and your public key in a second place.
+
+The same source gives identical packages, if built on the same day or with the same `SOURCE_DATE_EPOCH`.
+
+## Changing libraries
+
+`gradle/verification-metadata.xml` pins the checksum of every library and build tool. The build stops when a download differs. After changing a version, run the following and review the difference:
+
+```bash
+./gradlew --write-verification-metadata sha256 check :infrastructure:security:keyringTest :app:createDistributable :app:listLibraries
+```
+
+It covers Linux only. Other systems need the files for their platform added.
+
+## Versions
+
+All versions are in `gradle/libs.versions.toml`, and the app version is in `gradle.properties`. Gradle stays at 9.8.1 because that is the newest version Kotlin 2.5.0 officially supports. Compiler warnings fail the build.

@@ -1,0 +1,20 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+*.log
+*.db
+*.db-shm
+*.db-wal
+local.properties
+.vscode/
+
+# Never save real keys or VPN files here. A test that needs one can be added with "git add -f".
+*.key
+*.pem
+*.ppk
+*.p12
+*.pfx
+*.ovpn
+.env

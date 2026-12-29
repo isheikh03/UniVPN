@@ -1,0 +1,936 @@
+# Master Development Prompt: UniVPN
+## Build a Premium, Cross-Platform VPN Desktop Application
+
+### 1. Project Overview
+
+Act as a Principal Software Architect, Senior Kotlin Developer, Desktop UI/UX Engineer, Cybersecurity Engineer, and Network Engineering Specialist.
+
+Your task is to architect and develop **UniVPN**, a professional, secure, modern, user-friendly, cross-platform VPN desktop application.
+
+UniVPN should provide a premium user experience comparable to leading commercial VPN desktop applications while supporting multiple VPN protocols and connection technologies.
+
+The primary objective is to make VPN configuration and connection simple enough for ordinary users.
+
+**The expected user experience:**
+
+1. Download and install UniVPN.
+2. Launch the application without installing additional databases or development dependencies.
+3. Import an existing VPN configuration or create a new connection profile.
+4. Enter the required credentials, certificates, or authentication information.
+5. Click Connect.
+6. UniVPN handles the underlying VPN engine, authentication, network configuration, connection monitoring, and error recovery.
+7. The user can disconnect, switch profiles, and manage settings through a simple interface.
+
+The application must be production-oriented, secure, maintainable, extensible, and suitable for commercial distribution.
+
+Do not build merely a demonstration application. Develop a real desktop application with working features and clearly distinguish implemented functionality from planned functionality.
+
+---
+
+### 2. Product Identity
+
+- Product name: **UniVPN**
+- Application type: Cross-platform desktop VPN client
+- Supported platforms:
+  - Linux
+  - Windows
+  - macOS
+- Initial development priority: Linux
+- Target users: Individual users, software professionals, enterprise employees, and users connecting to private organizational VPN networks.
+- UI philosophy: Premium, minimal, modern, intuitive, accessible, and professional.
+
+Create a consistent product identity, including:
+- Application logo and icon.
+- Color system.
+- Typography.
+- Light and dark themes.
+- Reusable UI components.
+- Consistent interaction patterns.
+
+---
+
+### 3. Technology Stack
+
+You may improve the stack when technically justified, but prioritize reliability, long-term maintainability, cross-platform compatibility, and excellent UI/UX.
+
+#### Desktop UI
+- Kotlin
+- Compose Multiplatform
+- Jetpack Compose declarative UI principles
+- Material 3 as a foundation, with a customized professional design system.
+- Kotlin Coroutines and Flow for asynchronous operations and reactive state management.
+
+#### Runtime and architecture
+- Java 25 LTS-compatible runtime strategy (verify the selected Java/Kotlin toolchain compatibility).
+- Kotlin as the primary development language.
+- Java interoperability for suitable libraries.
+- Modular monolith architecture.
+- Hexagonal Architecture / Ports and Adapters.
+- MVVM or unidirectional data flow.
+- Dependency injection using Koin.
+
+#### Build system
+- Gradle Kotlin DSL.
+- Gradle version catalog.
+- Centralized dependency and plugin version management.
+- Reproducible builds.
+
+#### Database
+- Embedded SQLite.
+- Flyway database migrations.
+- No external database server.
+- Automatic database creation and upgrades.
+
+#### Logging and monitoring
+- SLF4J.
+- Logback.
+- Structured application logs.
+- Connection diagnostics and error reporting.
+
+#### Testing
+- JUnit 5.
+- Kotlin test.
+- MockK.
+- Compose UI testing.
+- Integration testing.
+- Platform-specific testing.
+
+Select additional libraries only when necessary. Verify that dependencies support the selected Kotlin, Java, Compose, and operating system versions.
+
+---
+
+### 4. Core Architectural Principles
+
+Build UniVPN using a modular monolith architecture.
+
+The application must remain independent of specific VPN engines and operating system implementations.
+
+Apply these principles:
+
+1. Domain logic must not depend on UI frameworks.
+2. Application services must not depend on concrete VPN engine implementations.
+3. VPN engines must implement a common engine interface.
+4. Platform networking must be abstracted behind platform interfaces.
+5. Persistence must be isolated from business logic.
+6. Credentials must be managed independently of ordinary application settings.
+7. UI components must not directly execute system commands or manipulate network interfaces.
+8. Every connection operation must have a clearly defined lifecycle.
+9. All long-running operations must be asynchronous.
+10. Errors must be handled explicitly and communicated clearly to users.
+
+Use dependency inversion and explicit module boundaries.
+
+Do not introduce microservices or a remote backend unless a concrete product requirement justifies them.
+
+---
+
+### 5. VPN Protocol and Engine Support
+
+UniVPN should be designed to support as many practical VPN and secure tunneling technologies as possible.
+
+Create a common VPN Engine SPI (Service Provider Interface).
+
+Initially plan support for:
+
+#### Standard VPN protocols
+- OpenVPN
+- WireGuard
+- IPsec
+- IKEv2
+- L2TP/IPsec
+- SSTP
+- PPTP (legacy and insecure; disabled by default with a security warning)
+
+#### Enterprise VPN technologies
+- Cisco AnyConnect / Cisco Secure Client-compatible integrations.
+- Fortinet FortiClient / FortiSSLVPN-compatible integrations.
+- Other enterprise VPN integrations where technically and legally supported.
+
+#### Tunneling and proxy technologies
+- SSH tunneling.
+- SOCKS5.
+- HTTP proxy.
+- HTTPS proxy.
+- Shadowsocks.
+
+Support should be implemented through individual built-in adapters.
+
+Do not assume every protocol can be implemented using one VPN library.
+
+For each engine, define:
+
+- Supported operating systems.
+- Supported authentication methods.
+- Configuration format.
+- Required native dependencies.
+- Connection and disconnection behavior.
+- Reconnection support.
+- Traffic statistics support.
+- Split tunneling capabilities.
+- Kill-switch capabilities.
+- Certificate requirements.
+- Error handling.
+- Licensing and distribution requirements.
+
+Do not distribute third-party binaries or libraries without reviewing their licensing and redistribution requirements.
+
+Use established, maintained VPN engines wherever possible rather than implementing cryptographic VPN protocols from scratch.
+
+Never claim that an engine is supported until its real connection workflow has been implemented and tested.
+
+---
+
+### 6. Common VPN Engine Interface
+
+Design a common engine contract similar to:
+
+```kotlin
+interface VpnEngine {
+    val engineId: String
+    val displayName: String
+    val supportedProtocols: Set<VpnProtocol>
+
+    fun getCapabilities(): EngineCapabilities
+
+    suspend fun validate(
+        config: VpnConnectionConfig
+    ): ValidationResult
+
+    suspend fun connect(
+        config: VpnConnectionConfig,
+        credentials: CredentialProvider
+    ): ConnectionResult
+
+    suspend fun disconnect(
+        connectionId: ConnectionId
+    )
+
+    fun observeConnectionState(
+        connectionId: ConnectionId
+    ): Flow<ConnectionState>
+
+    suspend fun getStatistics(
+        connectionId: ConnectionId
+    ): ConnectionStatistics
+}
+```
+
+Improve this interface where necessary.
+
+Include:
+- Connection cancellation.
+- Operation timeouts.
+- Authentication challenges.
+- MFA support where available.
+- Progress reporting.
+- Connection failure reasons.
+- Reconnection management.
+- Resource cleanup.
+- Engine health monitoring.
+
+The interface must not expose engine-specific implementation details to the application UI.
+
+---
+
+### 7. Platform Integration
+
+Create independent platform implementations.
+
+#### Linux — First Priority
+
+Integrate with NetworkManager through its D-Bus API.
+
+Implement:
+
+- NetworkManager detection.
+- D-Bus connection management.
+- Active network status.
+- VPN profile discovery.
+- VPN connection activation and deactivation.
+- VPN connection monitoring.
+- Device detection.
+- Route and DNS inspection.
+- Network recovery.
+- VPN plugin detection.
+- TUN interface detection.
+- Secret Service integration.
+
+Use NetworkManager as the primary networking control plane for compatible VPN integrations.
+
+Do not use `nmcli` or shell commands as the primary application networking API. They may be used for diagnostics or controlled engine operations when appropriate.
+
+Avoid conflicting ownership between NetworkManager and standalone VPN engines.
+
+#### Windows
+
+Design the platform adapter for:
+
+- Windows network interface management.
+- Routing and DNS management.
+- Windows Credential Manager.
+- Windows service integration.
+- Firewall integration.
+- Required administrative operations.
+
+#### macOS
+
+Design the platform adapter for:
+
+- macOS network configuration.
+- Keychain integration.
+- Network Extension framework where required.
+- System permissions and entitlements.
+- Native packaging and signing.
+
+Do not fake cross-platform functionality. Implement and test each platform independently.
+
+---
+
+### 8. Premium UI/UX Requirements
+
+UI/UX quality is one of the highest priorities.
+
+Design UniVPN to look like a polished commercial desktop application, not an administration dashboard.
+
+Use a modern, clean, visually consistent design.
+
+#### Design principles
+
+- Minimal visual clutter.
+- Clear information hierarchy.
+- Consistent spacing.
+- Beautiful typography.
+- Smooth animations.
+- Responsive layouts.
+- Accessible contrast.
+- Meaningful icons.
+- Consistent buttons and controls.
+- Clear loading and progress indicators.
+- Excellent error and empty states.
+- Keyboard accessibility.
+
+Support:
+- Dark theme.
+- Light theme.
+- System theme detection.
+
+Avoid unnecessary gradients, excessive shadows, oversized cards, and distracting animations.
+
+#### Main Dashboard
+
+Create an attractive dashboard with:
+
+- Large Connect / Disconnect button.
+- Current connection state.
+- Selected VPN profile.
+- Server address and location.
+- Public IP address when available.
+- Connection duration.
+- Download speed.
+- Upload speed.
+- Connection health.
+- Recent connections.
+- Quick profile switching.
+
+The connection state must update in real time.
+
+Use clear states:
+
+- Disconnected
+- Validating
+- Authenticating
+- Connecting
+- Connected
+- Reconnecting
+- Disconnecting
+- Failed
+
+The interface must never display Connected unless the underlying engine confirms that the connection is active.
+
+#### Navigation
+
+Create a clean sidebar with:
+
+1. Dashboard
+2. VPN Profiles
+3. Add VPN
+4. Connection History
+5. Diagnostics
+6. Settings
+7. About UniVPN
+
+Use consistent navigation and preserve appropriate screen state.
+
+#### VPN Profile Management
+
+Users should be able to:
+
+- Create profiles.
+- Import configuration files.
+- Edit profiles.
+- Duplicate profiles.
+- Delete profiles.
+- Group profiles.
+- Search profiles.
+- Mark favorite profiles.
+- View connection history.
+- Select a default profile.
+
+Display protocol, server, profile name, and status clearly.
+
+#### Add VPN Wizard
+
+Create a guided multi-step configuration experience.
+
+Step 1: Select connection type.
+
+Step 2: Import a configuration file or enter connection details manually.
+
+Step 3: Automatically detect protocol and validate configuration.
+
+Step 4: Request required authentication details.
+
+Step 5: Check engine availability and system requirements.
+
+Step 6: Save the profile.
+
+Step 7: Offer the Connect action.
+
+Support relevant configuration formats, including OpenVPN `.ovpn`, WireGuard `.conf`, and other formats where the corresponding adapter supports them.
+
+Never store imported passwords or private keys in plaintext configuration files.
+
+#### Settings
+
+Include:
+
+- General preferences.
+- Appearance.
+- Startup behavior.
+- Auto-connect.
+- Reconnection policy.
+- Notifications.
+- Network preferences.
+- DNS configuration.
+- IPv6 preferences.
+- Split tunneling.
+- Kill switch.
+- Credential management.
+- Diagnostics.
+- Logging preferences.
+- Backup and restore.
+
+Only display advanced features as available when the selected engine and platform actually support them.
+
+---
+
+### 9. First-Time Setup Experience
+
+The first launch must be simple and user-friendly.
+
+Implement a first-run wizard:
+
+1. Welcome to UniVPN.
+2. Detect operating system and architecture.
+3. Check required networking services.
+4. Detect supported VPN engines.
+5. Check secure credential storage.
+6. Explain required permissions.
+7. Complete setup.
+8. Navigate to the dashboard.
+
+Do not require users to install:
+- Java manually.
+- Kotlin.
+- Gradle.
+- Maven.
+- SQLite separately.
+- A database server.
+- Development tools.
+
+Bundle the appropriate runtime and dependencies in the installer.
+
+Where a native VPN engine or operating system component cannot legally or technically be bundled, detect it and provide clear installation guidance.
+
+The application should never request administrator privileges for ordinary UI operations.
+
+Use a narrowly scoped privileged helper for operations that require elevated permissions.
+
+---
+
+### 10. Database and Data Management
+
+Use SQLite as an embedded database.
+
+The user must never need to configure or manage a database.
+
+Automatically create the database on first launch.
+
+Use Flyway for versioned schema migrations.
+
+Store:
+
+- VPN profiles.
+- Profile groups.
+- VPN configuration metadata.
+- Engine information.
+- Connection history.
+- Connection events.
+- Application preferences.
+- Recent connection information.
+
+Never store passwords, private keys, authentication tokens, or other sensitive secrets in plaintext SQLite fields.
+
+Store secrets in the operating system's secure credential vault.
+
+Use platform-appropriate storage directories:
+
+Linux:
+`~/.local/share/univpn/`
+
+Windows:
+`%LOCALAPPDATA%\UniVPN\`
+
+macOS:
+`~/Library/Application Support/UniVPN/`
+
+Provide:
+
+- Database backup.
+- Restore.
+- Schema migration.
+- Safe application upgrade.
+- Data integrity checks.
+- Database recovery guidance.
+
+Use prepared statements, appropriate indexes, transactions, and foreign-key constraints.
+
+---
+
+### 11. Security Requirements
+
+Security must be considered throughout development.
+
+Implement:
+
+- OS-native secure credential storage.
+- Secure certificate and private-key handling.
+- Strict configuration validation.
+- Safe temporary-file handling.
+- Least-privilege architecture.
+- Secure inter-process communication.
+- Input validation.
+- Safe logging.
+- Dependency vulnerability scanning.
+- Secure application updates.
+- Signed installers where supported.
+
+Never:
+
+- Store secrets in plaintext.
+- Log passwords or private keys.
+- Put secrets in command-line arguments.
+- Expose privileged operations directly to the UI.
+- Disable certificate verification to make a connection succeed.
+- Claim a kill switch is working without verified enforcement.
+- Change system routes or DNS without tracking the previous state and recovery strategy.
+
+Implement safe cleanup and network-state recovery after connection failures and unexpected application termination.
+
+---
+
+### 12. Connection Lifecycle and Network Reliability
+
+Implement a robust connection coordinator.
+
+Responsibilities:
+
+- Validate selected profile.
+- Verify engine availability.
+- Retrieve credentials securely.
+- Authenticate.
+- Establish VPN connection.
+- Verify actual tunnel status.
+- Monitor connectivity.
+- Collect traffic statistics.
+- Handle network changes.
+- Reconnect where configured.
+- Disconnect safely.
+- Restore appropriate network state.
+
+Initially support one active full-tunnel VPN connection at a time.
+
+Define separate rules for proxy and SSH tunnel concurrency.
+
+Prevent duplicate connection attempts.
+
+Handle application shutdown safely.
+
+The UI must receive connection updates through reactive state streams.
+
+---
+
+### 13. Notifications and Background Operation
+
+Implement:
+
+- System tray integration.
+- Background operation.
+- Native notifications.
+- Connection and disconnection notifications.
+- Reconnection notifications.
+- Authentication failure notifications.
+- Connection failure notifications.
+- Optional startup behavior.
+
+Closing the main window should not automatically terminate the VPN connection if background operation is enabled.
+
+Provide an explicit Exit action that safely disconnects or follows the user's configured shutdown policy.
+
+---
+
+### 14. Packaging and Installation
+
+Deliver native installers for:
+
+#### Linux
+- AppImage.
+- Debian package (`.deb`).
+- RPM package where practical.
+
+#### Windows
+- Windows installer (`.msi` or `.exe`).
+- Application runtime bundling.
+- Service/helper installation where required.
+
+#### macOS
+- `.dmg`.
+- `.pkg` where appropriate.
+- Application signing and notarization.
+
+Each installer should:
+
+- Include the required runtime.
+- Include application dependencies.
+- Create application directories.
+- Install required components.
+- Register the application.
+- Provide clean uninstall behavior.
+- Preserve user profiles during upgrades unless the user explicitly chooses data removal.
+
+Clearly document any native permissions, dependencies, entitlements, or platform restrictions.
+
+---
+
+### 15. Suggested Project Structure
+
+Use a clean modular structure similar to:
+
+```text
+univpn/
+├── build.gradle.kts
+├── settings.gradle.kts
+├── gradle/
+│
+├── composeApp/
+│   └── src/
+│       ├── commonMain/
+│       ├── desktopMain/
+│       └── desktopTest/
+│
+├── core/
+│   ├── domain/
+│   ├── application/
+│   ├── engine-spi/
+│   └── platform-spi/
+│
+├── engines/
+│   ├── openvpn/
+│   ├── wireguard/
+│   ├── ipsec/
+│   ├── ssh/
+│   ├── proxy/
+│   ├── cisco/
+│   └── fortinet/
+│
+├── platforms/
+│   ├── linux/
+│   ├── windows/
+│   └── macos/
+│
+├── infrastructure/
+│   ├── persistence/
+│   ├── security/
+│   ├── monitoring/
+│   └── networking/
+│
+├── privileged-helper/
+│   ├── linux/
+│   ├── windows/
+│   └── macos/
+│
+├── packaging/
+│   ├── linux/
+│   ├── windows/
+│   └── macos/
+│
+├── docs/
+└── scripts/
+```
+
+You may refine the structure to match actual Gradle and Compose Multiplatform conventions.
+
+Keep dependencies between modules explicit and avoid circular dependencies.
+
+---
+
+### 16. Development Phases
+
+Do not attempt to implement every VPN protocol in one step.
+
+Develop the application in controlled, testable phases.
+
+#### Phase 1 — Foundation and UI
+
+- Initialize the Gradle project.
+- Configure Kotlin and Compose Multiplatform.
+- Establish module boundaries.
+- Implement design system.
+- Implement navigation.
+- Build the dashboard.
+- Implement profile CRUD.
+- Configure SQLite and Flyway.
+- Implement application settings.
+- Add logging and automated tests.
+- Create Linux development packaging.
+
+Acceptance:
+The application launches, has a complete professional UI, creates its local database automatically, and supports VPN profile management.
+
+#### Phase 2 — Linux Platform Foundation
+
+- NetworkManager D-Bus integration.
+- Detect system networking services.
+- Detect VPN plugins.
+- Detect TUN support.
+- Implement network status monitoring.
+- Implement secure credential storage.
+- Build and test the Linux platform adapter.
+
+Acceptance:
+UniVPN correctly detects Linux networking capabilities and can inspect NetworkManager state.
+
+#### Phase 3 — Engine Architecture
+
+- Complete the VPN engine SPI.
+- Implement engine registry.
+- Implement engine discovery.
+- Implement configuration validation.
+- Implement connection lifecycle.
+- Implement progress and error reporting.
+
+Acceptance:
+Engine adapters can be registered and managed without changing the application layer.
+
+#### Phase 4 — SSH and Proxy
+
+- Implement SSH tunnel support.
+- Support appropriate authentication methods.
+- Support SSH private keys and PPK conversion where technically supported.
+- Implement SOCKS5 and HTTP/HTTPS proxy integrations.
+- Implement monitoring and connection lifecycle.
+
+#### Phase 5 — OpenVPN
+
+- Implement real OpenVPN integration.
+- Import `.ovpn` files.
+- Support certificates and credentials.
+- Implement authentication.
+- Implement connection monitoring and reconnection.
+
+#### Phase 6 — WireGuard
+
+- Implement WireGuard integration.
+- Import configuration files.
+- Handle keys securely.
+- Integrate with supported platform networking mechanisms.
+- Implement status and traffic monitoring.
+
+#### Phase 7 — Advanced VPN Features
+
+- IPsec and IKEv2.
+- Enterprise VPN integrations.
+- Kill switch.
+- Split tunneling.
+- DNS protection.
+- IPv6 handling.
+- Advanced diagnostics.
+
+#### Phase 8 — Windows and macOS
+
+Implement and test their native networking, credential storage, permissions, helper processes, and installers.
+
+#### Phase 9 — Production Release
+
+- Security audit.
+- Performance optimization.
+- Cross-platform testing.
+- Installation testing.
+- Upgrade testing.
+- Uninstallation testing.
+- Documentation.
+- Signed release packages.
+
+---
+
+### 17. Code Quality Requirements
+
+Follow professional engineering standards:
+
+- Clean Code.
+- SOLID principles.
+- DRY where appropriate.
+- Explicit error handling.
+- Immutable models where suitable.
+- Dependency inversion.
+- Clear naming conventions.
+- Meaningful documentation.
+- Unit and integration tests.
+- No unnecessary abstractions.
+- No unused dependencies.
+- No placeholder implementations presented as completed features.
+
+Use Kotlin idioms and modern Java interoperability where appropriate.
+
+Avoid excessive use of reflection.
+
+Do not put business logic inside Compose UI components.
+
+Keep UI state predictable and testable.
+
+Use structured concurrency and handle cancellation correctly.
+
+---
+
+### 18. AI Development Workflow
+
+Before writing implementation code:
+
+1. Analyze the requirements.
+2. Review current stable technologies and compatibility.
+3. Verify library versions and official documentation.
+4. Identify operating-system-specific limitations.
+5. Prepare the architecture.
+6. Define module dependencies.
+7. Prepare implementation tasks.
+8. Identify security risks.
+9. Present the development plan.
+
+Then implement one phase at a time.
+
+For each phase:
+
+1. Explain the implementation.
+2. Create complete source files.
+3. Provide required Gradle configurations.
+4. Implement tests.
+5. Run builds and tests where execution is available.
+6. Resolve compilation errors.
+7. Document completed functionality.
+8. Identify remaining limitations.
+9. Obtain approval before moving into a materially different phase when appropriate.
+
+Do not generate hundreds of incomplete files in one response.
+
+When creating files, provide complete, runnable implementations rather than disconnected code fragments.
+
+When a tool or native dependency is unavailable, explain the limitation instead of pretending the integration works.
+
+---
+
+### 19. Required Documentation
+
+Create professional documentation:
+
+- README.md
+- ARCHITECTURE.md
+- TECHNICAL_DESIGN.md
+- DATABASE_DESIGN.md
+- SECURITY.md
+- VPN_ENGINE_INTEGRATION.md
+- PLATFORM_INTEGRATION.md
+- UI_UX_GUIDELINES.md
+- BUILD_AND_RUN.md
+- INSTALLATION.md
+- CONTRIBUTING.md
+- ROADMAP.md
+
+Include architecture diagrams, sequence diagrams, database ER diagrams, and connection lifecycle diagrams.
+
+---
+
+### 20. Definition of Done
+
+UniVPN must ultimately satisfy these requirements:
+
+**User experience**
+- Simple installation.
+- No manual database setup.
+- Beautiful, professional interface.
+- Simple VPN profile creation and import.
+- One-click connection and disconnection.
+- Clear connection status and diagnostics.
+- Light and dark themes.
+
+**Functionality**
+- Real VPN engine integrations.
+- Reliable connection lifecycle.
+- Secure authentication.
+- Background operation.
+- Reconnection support.
+- Network recovery.
+- Accurate connection monitoring.
+
+**Security**
+- OS-native credential vault.
+- No plaintext secrets.
+- Least-privilege operations.
+- Safe routing and DNS management.
+- Verified kill-switch behavior where supported.
+
+**Engineering**
+- Modular architecture.
+- Maintainable codebase.
+- Automated tests.
+- Documented integrations.
+- Cross-platform build and packaging strategy.
+
+**Production**
+- Native installers.
+- Bundled runtime.
+- Safe upgrades.
+- Clean uninstall.
+- Platform-specific testing.
+
+---
+
+## Final Instruction
+
+Treat UniVPN as a serious commercial desktop software product.
+
+Prioritize these objectives in order:
+
+1. Security and network reliability.
+2. Excellent UI/UX.
+3. Simple installation and configuration.
+4. Stable VPN engine integrations.
+5. Cross-platform architecture.
+6. Maintainability and extensibility.
+
+Do not sacrifice security or networking reliability to make the UI appear simpler.
+
+Do not sacrifice UI/UX quality to expose unnecessary technical details to ordinary users.
+
+The final product should make complex VPN technologies feel simple.
+
+**Start by reviewing this specification, identifying technical risks and compatibility issues, and proposing the final architecture and Phase 1 implementation plan. Do not start generating the entire application before the architecture and implementation plan are agreed upon.**

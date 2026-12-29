@@ -1,0 +1,16 @@
+Package: univpn
+Version: @VERSION@
+Section: net
+Priority: optional
+Architecture: amd64
+Installed-Size: @SIZE@
+Maintainer: UniVPN <noreply@invalid>
+Depends: libc6, libstdc++6, zlib1g, libfreetype6, libfontconfig1, libgl1, libx11-6, libxext6, libxi6, libxrender1, libxtst6
+Recommends: network-manager, gnome-keyring | org.freedesktop.secrets, xdg-utils
+Suggests: network-manager-openvpn, network-manager-strongswan, network-manager-vpnc, network-manager-l2tp, network-manager-sstp, network-manager-openconnect, shadowsocks-libev
+Description: simple, secure VPN client
+ Connects OpenVPN, WireGuard, IKEv2, IPsec, L2TP, SSTP, Cisco AnyConnect and
+ Fortinet VPNs, SSH tunnels, proxies and Shadowsocks from one window.
+ .
+ WireGuard, SSH and proxies work at once. The other types need one of the
+ suggested packages. UniVPN says which one.

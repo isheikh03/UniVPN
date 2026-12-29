@@ -1,0 +1,7 @@
+<configuration>
+    <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><pattern>%d{HH:mm:ss.SSS} %level %logger{0} %kvp %msg%n</pattern></encoder>
+    </appender>
+    <!-- D-Bus debug output is enormous and would contain message contents. -->
+    <root level="INFO"><appender-ref ref="console"/></root>
+</configuration>

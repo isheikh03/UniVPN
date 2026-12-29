@@ -1,0 +1,89 @@
+# Platform integration
+
+## Linux
+
+| Feature | How | Changes the system? |
+|---|---|---|
+| Network status, devices, routes, DNS, system VPNs | NetworkManager over the system D-Bus | No |
+| OpenVPN, IKEv2, IPsec, L2TP, SSTP, AnyConnect, Fortinet | NetworkManager with a plugin for each | A temporary connection, removed on disconnect |
+| Kill switch | Routing rules in a second NetworkManager connection | Until the user disconnects or unblocks, or the computer restarts |
+| Permission to manage connections | `GetPermissions` | No |
+| VPN plugin detection | `*.name` files in `/usr/lib/NetworkManager/VPN` and `/etc/NetworkManager/VPN` | No |
+| WireGuard connections | NetworkManager and the kernel | A temporary connection, removed on disconnect |
+| System proxy setting | `gsettings`, GNOME and related desktops | Only if the profile asks for it. The previous values are restored |
+| WireGuard detection | Kernel module lists | No |
+| Tunnel device detection | `/dev/net/tun` | No |
+| Light or dark preference, with live changes | XDG desktop portal | No |
+| Credentials | Secret Service: GNOME Keyring, KWallet or KeePassXC | Only UniVPN's own entries |
+| Start at login | `~/.config/autostart/univpn.desktop` | Only that file |
+| Tray icon and its menu | StatusNotifierItem and `com.canonical.dbusmenu` on the session bus | No |
+| Notifications | `org.freedesktop.Notifications` | No |
+| One running copy | A lock file, and the bus name `app.univpn.UniVPN` | No |
+
+Only GNOME Keyring has been tested. The others implement the same standard.
+
+The entry point `univpn.UniVPN` (in `Launcher.kt`) is named so that Java's window class matches the installed menu entry. Renaming it breaks the dock icon.
+
+GNOME draws the title bar of X11 programs with round corners and leaves the lower corners square. `WindowCorners.kt` rounds them to match: the window gets a surface that can be transparent, and keeps GNOME's title bar. Maximized and snapped windows are square, and other desktops are not changed. The radius and the shadow were measured with GNOME 50; check them after a new GNOME version.
+
+### How monitoring works
+
+```mermaid
+sequenceDiagram
+    participant UI as Dashboard, Diagnostics
+    participant M as NetworkManagerMonitor
+    participant N as NetworkManager
+    M->>N: GetManagedObjects, GetSettings
+    N-->>M: complete state
+    M-->>UI: NetworkSnapshot
+    N->>M: signal (something changed)
+    M->>M: wait 250 ms for the burst to end
+    M->>N: read again
+    M-->>UI: new snapshot, only if different
+```
+
+- Signals only trigger a new reading. Their contents are never trusted, so a missed or forged signal does no harm.
+- Wi-Fi signal strength and traffic counters are ignored, because they change constantly.
+- The state is also read every 60 seconds, which covers signals lost during sleep. If NetworkManager stops, monitoring resumes when it returns.
+- UniVPN does not call `GetSecrets` on connections, and reads only the name, type and id of saved connections.
+- `nmcli` is not used.
+
+A tunnel is reported as belonging to another program when NetworkManager marks it external and its address matches no active system VPN. Virtual machine (`tap`) devices are not counted.
+
+### How connections are made
+
+UniVPN asks NetworkManager to add and start a connection with `AddAndActivateConnection2`, using two options:
+
+- `persist: volatile` keeps it out of the disk, and NetworkManager deletes it when it ends.
+- `bind-activation: dbus-client` ties it to UniVPN. If UniVPN crashes, NetworkManager disconnects and restores routes and DNS by itself.
+
+UniVPN therefore never edits routes or DNS directly. It registers a secret agent that answers only NetworkManager, and only for its own running connection.
+
+The connection is watched every second. NetworkManager can keep calling an OpenVPN tunnel active after OpenVPN has replaced its interface, which happens when the server hands out a different address. UniVPN notices the missing interface and starts a new session.
+
+### Limits
+
+- **Split tunneling by app:** NetworkManager can't do it. It needs a small helper with administrator rights, which a `.deb` or `.rpm` can install but an AppImage cannot.
+- **Tested versions:** NetworkManager 1.54 on Ubuntu 26.04. IKEv2, IPsec, L2TP, SSTP, AnyConnect and Fortinet were tested in the [lab](BUILD_AND_RUN.md#vpn-lab), not on a desktop session.
+- **Tray icon on GNOME:** GNOME shows tray icons only with an extension, such as the AppIndicator extension that Ubuntu includes. Without it UniVPN still runs in the background, and starting it again opens its window.
+
+## Running in the background
+
+- Closing the window quits UniVPN, unless a VPN is connected or **Keep running when I close the window** is on. With a VPN connected it asks first, and remembers "Keep running".
+- **Quit** (Settings, the tray menu or Ctrl+Q) always disconnects, cleans up, and then ends the program. It waits at most 15 seconds.
+- Starting UniVPN a second time opens the window of the running copy.
+- At sign-in UniVPN starts with `--background`. Its window stays hidden only if running in the background is turned on.
+- Java's own tray support is not used, because it is unreliable on current Linux desktops.
+- Notifications appear when a VPN connects, drops, fails, stops answering or needs an answer. They are not shown while UniVPN's window is in front.
+
+The tray and notifications were tested on Xfce and against a private message bus, not on GNOME or KDE.
+
+## Windows and macOS
+
+Not implemented. UniVPN shows a message and exits on these systems. Each needs its own adapters for credentials, networking and packaging, built and tested on that system. macOS also needs an Apple Developer account and a native Network Extension.
+
+## System proxy
+
+Before a change, the previous values are written to `system-proxy` in the data folder. A small shell process then waits until UniVPN closes its input. That also happens when UniVPN crashes. It restores the values, but only if the setting still points to UniVPN, so changes made by the user stay. After a power failure the next start restores them from the file.
+
+While UniVPN reconnects, the setting is restored for a moment, so programs connect directly.

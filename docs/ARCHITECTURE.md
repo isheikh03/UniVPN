@@ -1,0 +1,45 @@
+# Architecture
+
+UniVPN is a modular monolith with ports and adapters. The core knows nothing about the UI, SQLite, D-Bus or any VPN engine.
+
+```mermaid
+graph TD
+    app[":app<br/>Compose UI, view models, wiring"]
+    persistence[":infrastructure:persistence<br/>SQLite, Flyway"]
+    security[":infrastructure:security<br/>Secret Service vault"]
+    linux[":platforms:linux<br/>NetworkManager, theme, autostart"]
+    nm[":engines:networkmanager<br/>all VPN types, kill switch"]
+    px[":engines:proxy<br/>SSH, proxies, Shadowsocks"]
+    application[":core:application<br/>use cases, ports, importers"]
+    engine[":core:engine-spi"]
+    platform[":core:platform-spi"]
+    domain[":core:domain<br/>pure Kotlin"]
+
+    app --> persistence & security & linux & nm & px & application
+    persistence --> application
+    security --> application
+    linux --> platform
+    nm --> engine & linux
+    px --> engine & platform
+    application --> domain & engine & platform
+    engine --> domain
+```
+
+## Rules
+
+1. `:core:domain` has no dependencies.
+2. Core modules never import Compose, JDBC, D-Bus, Koin or AWT.
+3. Screens never touch persistence, the vault, D-Bus or processes. They receive state and call a view model.
+4. Only `AppGraph.kt` knows the concrete adapters.
+
+`ArchitectureTest` fails the build when a rule is broken.
+
+## Differences from the original specification
+
+- **Plain Kotlin/JVM modules** instead of multiplatform source sets, because every target is a desktop JVM.
+- **No empty modules.** Helper and other platform modules appear when they contain working code.
+- **Shared NetworkManager engine module** for most Linux protocols, instead of one integration per protocol.
+
+## State
+
+View models expose one immutable `StateFlow` per screen and live as long as the window, so screens keep their state. Repositories re-run their queries after each committed write, so the UI follows the database without manual refreshes.

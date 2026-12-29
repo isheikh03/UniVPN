@@ -1,0 +1,72 @@
+# Security
+
+## What is protected, and how
+
+| Risk | Protection | Tested by |
+|---|---|---|
+| Secrets on disk | Stored only in the system keyring. No fallback: without a keyring, secrets cannot be saved | `AppFlowTest` searches every byte written |
+| Secrets in logs | Not logged, and masked as a second barrier | `SafetyTest` |
+| Secrets seen on D-Bus | Encrypted Secret Service session (Diffie-Hellman, AES) | `SessionCipherTest`, `keyringTest` |
+| Imported files running commands | Allow-list of directives; the rest is blocked or dropped | `ConfigImportTest` |
+| Imported files reading other files | Same folder only, no symbolic links, 1 MiB limit | `ConfigImportTest` |
+| Unverified servers | OpenVPN files without a CA are not connected. A server check that the plugin cannot perform blocks the connection | `OpenVpnPlannerTest`, `LiveOpenVpnTest` |
+| Account lockout | A refused password is never sent again without asking | `OpenVpnEngineTest`, `LiveOpenVpnTest` |
+| An impostor SSH server | The fingerprint must be accepted once. A changed or withdrawn key is refused | `TunnelEngineTest`, `LiveProxyTest` |
+| An impostor HTTPS proxy | The certificate and name are always checked | `LiveProxyTest` |
+| Websites abusing the local proxy | It accepts only proxy requests, and listens only on `127.0.0.1` | `LocalProxyTest` |
+| The system proxy setting left behind | Restored by a separate process | `GnomeProxyTest` |
+| Other programs asking for secrets | The secret agent answers only NetworkManager, for one connection | `OpenVpnEngineTest` |
+| Tunnel left behind after a crash | The connection is bound to UniVPN's process | `LiveOpenVpnTest`, `LiveWireGuardTest` |
+| A WireGuard tunnel shown as connected without a server | Connected only after the kernel accepted the server's handshake | `WireGuardEngineTest`, `LiveWireGuardTest` |
+| Traffic leaving outside the VPN when it drops | Optional kill switch, checked in the kernel before connecting | `LabTest` records all traffic on a router |
+| An impostor company, IKEv2 or SSTP server | The certificate and name are checked before the password is sent. The user is never asked to accept a bad one, except for a FortiGate (next line) | `LabTest`, `LabSstpTest` |
+| An impostor FortiGate | Many have only their factory certificate, which nobody vouches for. The user then compares its fingerprint once, as with SSH. From then on the server must have that key, and a change is refused. The password is sent only after that. With a CA certificate in the profile there is no question | `ServerIdentityTest`, `LabTest` |
+| Other users of the computer | Data folder `0700`, database `0600` | `SafetyTest`, `DatabaseTest` |
+| SQL injection | Prepared statements with bound values throughout | Code review |
+
+UniVPN runs without administrator rights and contacts no server. It reads the network state but never the secrets of other connections. The report copied from Diagnostics contains no names or addresses.
+
+## Known limits
+
+- **Programs running as the same user** can usually ask an unlocked keyring for its contents. This is how desktop keyrings work on Linux.
+- **The local proxy has no password.** Like with `ssh -D`, other users of the same computer can use it while it is connected.
+- **SOCKS5 and HTTP proxies are not encrypted.** The password and the names of websites can be read on the way to the proxy. The form says so.
+- **Shadowsocks password as a file:** the client reads it from the private runtime folder. It is deleted once the connection works or fails.
+- **OpenVPN keys as files:** OpenVPN reads keys only from files. UniVPN writes them to the user's runtime folder (`$XDG_RUNTIME_DIR`, held in memory, mode `0600`) and deletes them when the tunnel is up or the attempt ends. Under memory pressure the system could move them to swap.
+- **The kill switch is off by default.** Without it, traffic uses the normal connection while a dropped tunnel comes back.
+- **What the kill switch allows:** the VPN server, networks the user excluded, and the local network, so printers keep working. On a public Wi-Fi other devices there stay reachable. The server's name is looked up outside the VPN before connecting.
+- **What can get around the kill switch:** programs with administrator rights, and another VPN with stronger routing rules. UniVPN refuses to connect if it finds a way out, but doesn't keep checking afterwards. After a restart of the computer the block is gone.
+- **No kill switch** for SSTP, SSH tunnels and proxies.
+- **SSTP server check:** UniVPN checks the certificate and name just before the SSTP program connects, because that program doesn't check the name. An attacker in the network who also has a certificate from an authority you trust could let the check pass and take over the second connection. MS-CHAPv2 then still hides the password itself, but it can be guessed from the recording. Prefer another VPN type if you can.
+- **L2TP and SSTP** use MS-CHAPv2, which is weak without the encryption around it.
+- **IPsec with a group** (IKEv1, aggressive mode) lets an attacker in the network try out the shared key. Use a long one, or IKEv2.
+- **IPv6:** if a VPN carries only IPv4, UniVPN blocks IPv6 while it is connected. A profile can allow it; the dashboard then warns.
+- **Memory:** UniVPN wipes its own copies of secrets where it can, but the Java runtime may keep others until they are collected.
+- **Notifications and the tray menu** show profile names, and your desktop may show them on the lock screen. They never contain addresses or passwords. Notifications can be turned off in Settings.
+- **Private key fields that span several lines** (SSH) are visible while you paste them.
+- **The Secret Service transport** uses the 1024-bit group its specification requires. It protects against passive recording of the local bus, not a strong active attacker.
+- **Legacy PPTP** is hidden unless enabled in Settings, and always marked insecure.
+
+## Review of version 0.9.0
+
+On 29 December 2026 the author of the code went through every place that starts a program, writes a file, opens a connection, checks a certificate, handles a secret or reads foreign data. **This was not an independent audit.** What it changed:
+
+| Found | Now |
+|---|---|
+| A crash of Java could write its memory, with passwords, to the disk | Turned off in the packages |
+| A manipulated backup could contain a line break in a setting, which a system program might read as a setting of its own | Such a profile is refused before connecting |
+| The database library unpacked itself into the shared `/tmp` | It uses UniVPN's private folder |
+| Libraries were downloaded without comparing them to anything | Their checksums are pinned, and the build stops at a difference |
+| The system's certificates were only found on Debian and Ubuntu | Also on Fedora, Red Hat and openSUSE |
+
+`scripts/libraries.py check` found no known vulnerabilities in the 116 shipped libraries on that day. The Java runtime is not covered by it.
+
+## Not done yet
+
+- An independent security audit.
+- A published signing key, and secure automatic updates.
+- Regular vulnerability scans. The script exists, but someone has to run it.
+
+## Rules for contributors
+
+Never log a secret, put one in a command line, or write one to a file. Never disable certificate checks: a server nobody vouches for is only used with a key that the user has confirmed. Never describe a protection as active unless the system confirmed it.
