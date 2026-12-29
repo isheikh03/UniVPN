@@ -16,11 +16,24 @@
 | `UNIVPN_LIVE_TESTS=1 ./gradlew :app:test --tests '*Live*'` | Connects this computer to a temporary VPN server in Docker. See below |
 | `scripts/vpn-lab/lab.sh up`, then `test`, `test-sstp` and `down` | Tests all VPN types in a closed network. See below |
 | `packaging/linux/build.sh` | Builds the `.deb`, `.rpm` and AppImage into `build/packages`. Needs Docker |
-| `packaging/windows/build.sh` | Builds the Windows installer on Linux, into the same folder. Run it after the Linux one, so that `SHA256SUMS` lists both. Needs Docker, and downloads the Java for Windows the first time |
+| `packaging/windows/build.sh` | Builds the Windows installer on Linux, into the same folder. Run it after the Linux one, so that `SHA256SUMS` lists both. Needs Docker, and downloads the Java for Windows the first time. With `UNIVPN_OPENCONNECT=1` it includes OpenConnect, see [its licences](VPN_ENGINE_INTEGRATION.md#openconnect-for-windows) before publishing that |
+| `packaging/macos/build.sh [arm64 or x64]` | Builds `UniVPN.app` for Macs on Linux, into `build/macos`. Needs Docker, and downloads the Java for macOS and the source of WireGuard the first time. On a Mac, `packaging/macos/dmg.sh` then makes disk images |
 | `packaging/linux/test.sh [folder]` | Installs, starts, upgrades and removes them on eight distributions, in containers. The folder holds older packages to upgrade from |
 | `scripts/libraries.py check` | Looks up known vulnerabilities of all shipped libraries at osv.dev. Sends only their names and versions |
 | `scripts/libraries.py notices` | Updates `packaging/THIRD-PARTY.txt`, the licenses of these libraries |
 | `./gradlew :app:renderIcon` | Redraws the icon files |
+
+`UNIVPN_PACKAGES=<full path of a folder>` makes the Linux and Windows builds write there, and `packaging/linux/test.sh` read from there. Use it for trial builds: without it they replace the published packages of the same version in `build/packages`.
+
+### How the packages stay small
+
+All three builds run `packaging/slim.py` on UniVPN's libraries. It only changes the packages, not `./gradlew :app:run` or the tests:
+
+- **Compose, coroutines and BouncyCastle** lose the classes that UniVPN never reaches. ProGuard finds them by the rules in `packaging/slim.pro`. It renames and rewrites nothing. BouncyCastle keeps every algorithm that it offers.
+- **SQLite** comes with a library for 20 systems. Only the one for the package's own system stays.
+- **The `.jar` files** are stored without compression, because the package compresses all of them together, which works much better.
+
+A class that is only found by its name while UniVPN runs is invisible to ProGuard. If a package fails with `ClassNotFoundException` or `NoSuchMethodError` but `./gradlew :app:run` works, add that class to `packaging/slim.pro`. The tests don't notice this, so after changing a library start the package and open every page.
 
 ### Live tests
 

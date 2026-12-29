@@ -15,6 +15,9 @@ import java.net.InetAddress
 /** A network adapter and the DNS servers that Windows uses through it. */
 data class Adapter(val device: NetworkDevice, val dns: List<String>, val domain: String?, val metric: Long)
 
+/** What went through an adapter since it exists. */
+data class AdapterCounters(val received: Long, val sent: Long)
+
 /** Reads the network adapters. Changes nothing and needs no rights. */
 object Adapters {
     private const val MORE_DATA = 111
@@ -22,6 +25,8 @@ object Adapters {
     private const val WITH_GATEWAYS = 0x80
     private const val WITHOUT_ANYCAST_AND_MULTICAST = 0x2 or 0x4
     private val LIST = WinFunction("iphlpapi", "GetAdaptersAddresses", INT, INT, INT, POINTER, POINTER, POINTER)
+    private val LUID = WinFunction("iphlpapi", "ConvertInterfaceAliasToLuid", INT, POINTER, POINTER)
+    private val ENTRY = WinFunction("iphlpapi", "GetIfEntry2", INT, POINTER)
     private val HINT = WinFunction("iphlpapi", "GetNetworkConnectivityHint", INT, POINTER)
 
     fun read(): List<Adapter> = Arena.ofConfined().use { arena ->
@@ -38,6 +43,26 @@ object Adapters {
             }
         }
         throw WindowsException("Reading the network adapters", MORE_DATA)
+    }
+
+    /** Null when there is no adapter with this name. */
+    fun counters(name: String): AdapterCounters? = Arena.ofConfined().use { arena ->
+        val row = arena.allocate(1_352, 8)
+        if (LUID(arena.wide(name), row).value != 0 || ENTRY(row).value != 0) return null
+        AdapterCounters(row.get(ValueLayout.JAVA_LONG, 1_208), row.get(ValueLayout.JAVA_LONG, 1_280))
+    }
+
+    /** The number that Windows' own functions know an adapter by. Null when there is none with this name. */
+    fun number(name: String): Long? = Arena.ofConfined().use { arena ->
+        val luid = arena.allocate(8, 8)
+        if (LUID(arena.wide(name), luid).value == 0) luid.get(ValueLayout.JAVA_LONG, 0) else null
+    }
+
+    /** False for the adapters of VPNs. Null when the adapter doesn't exist. */
+    fun isHardware(number: Long): Boolean? = Arena.ofConfined().use { arena ->
+        val row = arena.allocate(1_352, 8)
+        row.set(ValueLayout.JAVA_LONG, 0, number)
+        if (ENTRY(row).value != 0) null else row.get(ValueLayout.JAVA_BYTE, 1_152).toInt() and 1 != 0
     }
 
     /** What Windows itself found out about the internet. Older versions can't tell. */
@@ -63,7 +88,7 @@ object Adapters {
         val name = adapter.pointer(72).wideText().orEmpty()
         val description = adapter.pointer(64).wideText().orEmpty()
         val metric = adapter.int(216).toUInt().toLong()
-        val addresses = chain(adapter.pointer(24), 64).mapNotNull { a -> address(a)?.let { "$it/${a.get(ValueLayout.JAVA_BYTE, 56).toUByte()}" } }
+        val addresses = chain(adapter.pointer(24), 64).filter { it.int(40) != STILL_CHECKED }.mapNotNull { a -> address(a)?.let { "$it/${a.get(ValueLayout.JAVA_BYTE, 56).toUByte()}" } }
         val gateways = chain(adapter.pointer(208), 32).mapNotNull(::address)
         Adapter(
             NetworkDevice(
@@ -93,6 +118,9 @@ object Adapters {
 
     private const val LOOPBACK = 24
 
+    /** Windows first asks around whether another computer has a new address. Until then nothing can use it. */
+    private const val STILL_CHECKED = 1
+
     /** Tunnels of VPN programs call themselves all kinds of things, so their description decides too. */
     internal fun kind(type: Int, description: String): DeviceKind = when {
         type in setOf(23, 131) || TUNNELS.any { it in description.lowercase() } -> DeviceKind.TUNNEL
@@ -103,6 +131,6 @@ object Adapters {
         else -> DeviceKind.OTHER
     }
 
-    private val TUNNELS = listOf("wireguard", "wintun", "tap-windows", "openvpn", "anyconnect", "fortinet", "tailscale", "vpn")
+    private val TUNNELS = listOf("wireguard", "wintun", "openconnect", "tap-windows", "openvpn", "anyconnect", "fortinet", "tailscale", "vpn")
     private val VIRTUAL = listOf("hyper-v", "virtualbox", "vmware", "virtual switch", "wi-fi direct")
 }

@@ -3,6 +3,8 @@ package app.univpn.engine.networkmanager
 import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue
 import app.univpn.engine.EndReason
+import app.univpn.engine.openconnect.OpenConnectSignIn
+import app.univpn.engine.openconnect.SignInResult
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

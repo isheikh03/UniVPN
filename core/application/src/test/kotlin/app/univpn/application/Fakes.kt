@@ -133,11 +133,13 @@ class FakeKillSwitch : KillSwitch {
     override val blocking = MutableStateFlow(false)
     var problem: String? = null
     var servers = emptyList<String>()
+    val opened = mutableListOf<String>()
+    var closed: String? = null
     override suspend fun enable(servers: List<String>, exclude: List<String>): Guard {
         problem?.let { throw KillSwitchException(it) }
         this.servers = servers
         blocking.value = true
-        return Guard(servers.associateWith { listOf("192.0.2.10") })
+        return Guard(servers.associateWith { listOf("192.0.2.10") }) { device -> closed?.let { throw KillSwitchException(it) }; opened += device }
     }
     override suspend fun disable() { blocking.value = false }
     override suspend fun find() = Unit

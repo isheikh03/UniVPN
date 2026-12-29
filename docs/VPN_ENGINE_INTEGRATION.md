@@ -134,6 +134,53 @@ These are not network interfaces. UniVPN opens one port on `127.0.0.1` that spea
 
 UniVPN runs one connection at a time, whether VPN, SSH or proxy. A proxy or SSH tunnel can run next to a VPN that was started elsewhere, and then uses it. Two proxies would need different local ports. Running several at once is not planned for the first release.
 
+## Windows
+
+| Protocol | Route | Needs |
+|---|---|---|
+| IKEv2, L2TP, SSTP | The VPN client of Windows, through its Remote Access API | Nothing |
+| OpenVPN | The service of the official OpenVPN, controlled through OpenVPN's management interface | OpenVPN Community |
+| WireGuard | The tunnel service of the official WireGuard for Windows | WireGuard for Windows |
+| Shadowsocks | Separate program | `sslocal.exe` |
+| SSH, proxies | Built in | Nothing |
+| AnyConnect, Fortinet | OpenConnect, in a second copy of UniVPN with administrator rights | OpenConnect in the installer |
+| IPsec with a group | None yet | |
+
+- **OpenVPN:** `Connected` needs OpenVPN's own message and an adapter in Windows with the VPN's address. The service never closes OpenVPN's input, so that text ends with Ctrl+Z, which Windows programs take as the end. It also takes only 4,096 characters at the start, so only the keys go that way, and the rest is in a file. An RSA key of 4096 bits together with a `tls-crypt` key just fits.
+- **WireGuard:** `Connected` needs an answer from the server. The driver counts handshakes as received data of the adapter, which every account can read. A server for all traffic (`0.0.0.0/0`) makes WireGuard for Windows block everything else, also the local network. UniVPN says so, and writes two halves instead when the profile has exceptions or UniVPN's own kill switch is on.
+- **AnyConnect and Fortinet:** the sign-in is the same as on Linux and runs as the normal user. `OpenConnectHelper` then runs the tunnel with administrator rights. OpenConnect's script, `network.js`, only writes down what the server offers. `OpenConnectRequest.plan` checks it, and `AdapterSetup` gives the VPN's own adapter its addresses, routes and DNS servers. The way to the server is left out of the routes instead of being added to another adapter, so everything goes away with the VPN's adapter, also after a crash. Not tested on Windows yet.
+- **Kill switch:** for all of these except SSTP, Shadowsocks, SSH and proxies. See [how it works](PLATFORM_INTEGRATION.md#kill-switch-on-windows). The coordinator lets the VPN's adapter through before it reports `Connected`. WireGuard does that itself, earlier, because it contacts the server only when something goes into the tunnel.
+- **Tested so far:** see the [roadmap](ROADMAP.md#windows-step-by-step).
+
+### OpenConnect for Windows
+
+The newest official one is from June 2024, and a program that is years behind shouldn't handle company sign-ins. `packaging/windows/openconnect/build.sh` compiles the current version, 9.21, from its signed source. `UNIVPN_OPENCONNECT=1 packaging/windows/build.sh` puts it into the installer, in a folder of its own.
+
+| Part | Licence | What it asks for |
+|---|---|---|
+| OpenConnect | LGPL 2.1 | The licence text and the source code of exactly this version |
+| GnuTLS, Nettle, GMP, libtasn1 | LGPL, some also GPL | The same. The files must stay replaceable |
+| GCC runtime, libxml2, zlib, winpthreads, win-iconv | Permissive, or with an exception for programs like this | The licence text |
+| Wintun | Its makers' licence for the finished file | Unchanged, and only together with a program that uses it through its official interface |
+
+It runs as a separate, unchanged program, and all licence texts are in `openconnect/licences`. Whoever publishes such an installer must also offer the source code, for example as files next to the installer. This is the reading of the author of the code, not legal advice.
+
+## macOS
+
+**Written from the published source code of macOS, OpenVPN and WireGuard, and not yet run on a Mac.** SSH, proxies and Shadowsocks work as described above.
+
+| Type | Engine | Needs |
+|---|---|---|
+| WireGuard | The official `wireguard-go` | Nothing. `packaging/macos/build.sh` builds it from its source, and it comes with UniVPN together with its licenses (MIT, and BSD for the parts of Go) |
+| OpenVPN | The official OpenVPN | `brew install openvpn`, or MacPorts. UniVPN doesn't include it |
+
+Both run with administrator rights, through [a helper](PLATFORM_INTEGRATION.md#the-helper) that macOS asks for.
+
+- **WireGuard:** `Connected` needs a handshake, which only succeeds when the server accepts the keys. The VPN's name servers are set after that. The tunnel gets the profile's networks without the server's own address, so a change of Wi-Fi doesn't need new routes.
+- **OpenVPN:** the same session as on Windows (`:engines:clients`). OpenVPN sets its addresses and routes itself. Name servers come from what the server sends, and UniVPN sets them. The script for name servers that newer versions of OpenVPN bring along is turned off. Profiles with `dev tap` are refused, because macOS has no such interface.
+- **Name servers:** a VPN for all traffic answers for all names. One for some networks answers only for the domains that its server names, or for all names if it names none.
+- **Not there yet:** AnyConnect, Fortinet, IKEv2, L2TP, SSTP and the kill switch.
+
 ## Rules for adapters
 
 1. GPL programs such as OpenVPN run as separate processes. They are not linked or bundled without a license review.

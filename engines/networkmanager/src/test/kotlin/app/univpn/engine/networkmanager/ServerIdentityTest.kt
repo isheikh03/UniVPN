@@ -8,6 +8,11 @@ import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
 import app.univpn.engine.EndReason
 import app.univpn.engine.EngineEvent
+import app.univpn.engine.openconnect.FortiGate
+import app.univpn.engine.openconnect.GatewaySignIn
+import app.univpn.engine.openconnect.OpenConnectSignIn
+import app.univpn.engine.openconnect.ServerCertificate
+import app.univpn.engine.openconnect.TrustedServers
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -124,7 +129,7 @@ class ServerIdentityTest {
 
     private fun connect(server: Server, credentials: Credentials, protocol: VpnProtocol = VpnProtocol.FORTINET, options: Map<String, String> = emptyMap()): EngineEvent.Ended = runBlocking {
         val session = NetworkManagerSession({ error("The sign-in never succeeds here") })
-        val engine = OpenConnectEngine(testProbe, session, dir, TrustedServers(dir.resolve("trusted_servers")), client(ServerCertificate.pin(server.certificate)))
+        val engine = OpenConnectEngine(testProbe, session, dir, GatewaySignIn(TrustedServers(dir.resolve("trusted_servers")), client(ServerCertificate.pin(server.certificate))))
         val profile = VpnProfile(
             ProfileId("p1"), "Office", protocol, server.address, "sam", null, false, false, options, null, setOf(SecretName.PASSWORD), Instant.EPOCH, Instant.EPOCH, null,
         )

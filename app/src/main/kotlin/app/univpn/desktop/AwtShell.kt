@@ -27,8 +27,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.slf4j.LoggerFactory
 
-/** Tray icon and notifications through Java, which works well on Windows. Linux has its own version, because there it doesn't. */
-class AwtShell(folder: Path) : DesktopShell {
+/**
+ * Tray icon and notifications through Java, which works well on Windows and macOS. Linux has its own version, because there
+ * it doesn't. On macOS a click on the icon opens its menu, so [clickOpens] must be off there.
+ */
+class AwtShell(folder: Path, private val clickOpens: Boolean = true) : DesktopShell {
     private val log = LoggerFactory.getLogger(javaClass)
     private val visible = MutableStateFlow(false)
     override val showsTray: StateFlow<Boolean> = visible.asStateFlow()
@@ -54,7 +57,7 @@ class AwtShell(folder: Path) : DesktopShell {
             isImageAutoSize = true
             // A double click on the icon, or a click on a notification.
             addActionListener { requestOpen() }
-            addMouseListener(object : MouseAdapter() {
+            if (clickOpens) addMouseListener(object : MouseAdapter() {
                 override fun mouseClicked(e: MouseEvent) { if (e.button == MouseEvent.BUTTON1) requestOpen() }
             })
         }
@@ -75,12 +78,12 @@ class AwtShell(folder: Path) : DesktopShell {
         }
     }
 
-    /** Windows shows notifications of programs only together with their tray icon. */
+    /** Java shows notifications only together with a tray icon. */
     override fun notify(notice: DesktopNotice) = onEventThread {
         icon?.displayMessage(notice.title, notice.body, if (notice.important) TrayIcon.MessageType.WARNING else TrayIcon.MessageType.NONE)
     }
 
-    /** Windows removes them by itself after a few seconds. */
+    /** The system removes them by itself after a few seconds. */
     override fun withdrawNotice() = Unit
 
     override fun close() {
@@ -95,7 +98,7 @@ class AwtShell(folder: Path) : DesktopShell {
     private fun onEventThread(action: () -> Unit) = if (EventQueue.isDispatchThread()) action() else EventQueue.invokeLater(action)
 
     internal companion object {
-        /** Windows picks the size that fits the scaling of the screen. */
+        /** The system picks the size that fits the scaling of the screen. */
         fun image(icons: List<Pixels>): Image = BaseMultiResolutionImage(
             *icons.sortedBy { it.size }.map { pixels ->
                 val argb = IntArray(pixels.size * pixels.size).also { ByteBuffer.wrap(pixels.argb).asIntBuffer().get(it) }

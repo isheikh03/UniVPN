@@ -11,6 +11,7 @@ import app.univpn.domain.VpnProtocol
 import app.univpn.engine.CredentialSource
 import app.univpn.engine.EndReason
 import app.univpn.engine.EngineEvent
+import app.univpn.engine.Guard
 import app.univpn.platform.DeviceKind
 import app.univpn.platform.DeviceState
 import app.univpn.platform.NetworkDevice
@@ -97,6 +98,27 @@ class RemoteAccessEngineTest {
         assertEquals(EngineEvent.Traffic(100, 50, true), events.last())
         assertEquals(RemoteAccessEntry(NAME, RemoteAccessKind.L2TP, "vpn.example.com", true), windows.saved)
         assertEquals(listOf("save shared", "dial $NAME sam right", "hang up 7", "remove $NAME"), windows.calls.toList())
+    }
+
+    @Test
+    fun `behind the kill switch, names are replaced where Windows doesn't need them`() = runBlocking {
+        val guard = Guard(mapOf("vpn.example.com" to listOf("192.0.2.7")))
+        ways = WaysOut(NAME, "Wi-Fi")
+        for ((protocol, address) in mapOf(VpnProtocol.L2TP to "192.0.2.7", VpnProtocol.IKEV2 to "vpn.example.com")) {
+            val windows = FakeWindows(*up)
+            val event = engine(windows, protocol).connect(profile(protocol, null), Answers(password), guard).first { it is EngineEvent.Connected || it is EngineEvent.Ended }
+            assertFalse(assertIs<EngineEvent.Connected>(event).tunnel.ipv6Bypasses, "The kill switch blocks it")
+            assertEquals(address, windows.saved?.server)
+        }
+        val last = engine(FakeWindows(DialStep(0, 868)), VpnProtocol.IKEV2).connect(profile(VpnProtocol.IKEV2, null), Answers(password), guard).toList().last()
+        assertEquals(EndReason.CONFIGURATION, assertIs<EngineEvent.Ended>(last).reason, "More tries would give the same answer")
+    }
+
+    @Test
+    fun `a wrong password for IKEv2 can be typed again`() {
+        fun explained(protocol: VpnProtocol) = engine(FakeWindows(), protocol).explain(645, reached = true)
+        assertTrue(explained(VpnProtocol.IKEV2).canAskAgain)
+        assertEquals(EndReason.SYSTEM, explained(VpnProtocol.L2TP).reason)
     }
 
     @Test

@@ -39,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertIsNot
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -395,6 +396,21 @@ class ConnectionCoordinatorTest {
         world.connect(killSwitch = true)
         assertEquals("It doesn't work here.", assertIs<ConnectionState.Failed>(world.state).reason)
         assertEquals(0, world.engine.started)
+    }
+
+    @Test
+    fun `a VPN that the kill switch doesn't let through is never called connected`() = runTest {
+        val world = World(this, up, up).withKillSwitch()
+        world.connect(killSwitch = true)
+        assertEquals(listOfNotNull(tunnel.device), world.killSwitch.opened)
+        world.coordinator.disconnect()
+        advanceTimeBy(200)
+        world.killSwitch.closed = "The adapter is missing."
+        world.connect(killSwitch = true)
+        assertIsNot<ConnectionState.Connected>(world.state, "Not even while the engine cleans up")
+        advanceTimeBy(200)
+        assertEquals("The adapter is missing.", assertIs<ConnectionState.Failed>(world.state).reason)
+        assertFalse(world.coordinator.internetBlocked.value)
     }
 
     @Test

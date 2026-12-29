@@ -1,5 +1,9 @@
 package app.univpn.desktop
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import app.univpn.engine.KillSwitchException
 import app.univpn.platform.Pixels
 import kotlinx.coroutines.test.runTest
@@ -26,15 +30,10 @@ class HostSystemTest {
         assertSame(LinuxHost, HostSystem.detect("Linux"))
         assertSame(WindowsHost, HostSystem.detect("Windows 11"))
         assertSame(WindowsHost, HostSystem.detect("Windows Server 2025"))
-        assertNull(HostSystem.detect("Mac OS X"), "Nothing pretends to work on a Mac")
+        assertSame(MacHost, HostSystem.detect("Mac OS X"))
+        assertNull(HostSystem.detect("FreeBSD"), "Nothing pretends to work on other systems")
         assertEquals(dir.resolve("UniVPN"), AppPaths.forWindows(mapOf("LOCALAPPDATA" to "$dir")).data)
-    }
-
-    @Test
-    fun `what Windows can't do yet never seems to work`() = runTest {
-        assertTrue("yet" in ManualProxy.unavailableReason)
-        assertFailsWith<KillSwitchException> { NoKillSwitch.enable(listOf("vpn.example.com"), emptyList()) }
-        assertFalse(NoKillSwitch.blocking.value)
+        assertEquals(dir.resolve("Library/Application Support/UniVPN"), AppPaths.forMac(dir).data)
     }
 
     @Test
@@ -48,6 +47,30 @@ class HostSystemTest {
         }
         assertFalse(SecondStart.request(dir, waitMillis = 200), "Nobody listens any more")
         assertEquals(0, Files.list(dir.resolve("requests")).use { it.count() })
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun `a Mac uses the Command key`() {
+        fun press(key: Key, mac: Boolean, command: Boolean): String {
+            var done = "nothing"
+            handleShortcut(
+                KeyEvent(key, KeyEventType.KeyDown, isMetaPressed = command, isCtrlPressed = !command),
+                { done = it.name }, { done = "quit" }, { done = "close" }, mac,
+            )
+            return done
+        }
+        assertEquals(listOf("quit", "close", "ADD", "PROFILES"), listOf(Key.Q, Key.W, Key.N, Key.Two).map { press(it, mac = true, command = true) })
+        assertEquals(listOf("quit", "nothing", "ADD", "PROFILES"), listOf(Key.Q, Key.W, Key.N, Key.Two).map { press(it, mac = false, command = false) })
+        assertEquals("nothing", press(Key.Q, mac = true, command = false), "Control belongs to the system there")
+        assertEquals("nothing", press(Key.Q, mac = false, command = true))
+    }
+
+    /** On a Mac the kill switch must not even seem to work. */
+    @Test
+    fun `there is no kill switch on a Mac yet`() = runTest {
+        assertFailsWith<KillSwitchException> { NoKillSwitch.enable(listOf("vpn.example.com"), emptyList()) }
+        assertFalse(NoKillSwitch.blocking.value)
     }
 
     @Test

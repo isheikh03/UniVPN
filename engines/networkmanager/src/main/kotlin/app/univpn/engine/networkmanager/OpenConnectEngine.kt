@@ -1,7 +1,6 @@
 package app.univpn.engine.networkmanager
 
 import app.univpn.domain.ConnectionPhase
-import app.univpn.domain.CredentialPrompt
 import app.univpn.domain.FieldKeys
 import app.univpn.domain.PromptField
 import app.univpn.domain.SecretName
@@ -19,6 +18,11 @@ import app.univpn.engine.EngineFeature
 import app.univpn.engine.Guard
 import app.univpn.engine.VpnEngine
 import app.univpn.engine.collect
+import app.univpn.engine.openconnect.FortiGate
+import app.univpn.engine.openconnect.GatewaySignIn
+import app.univpn.engine.openconnect.OpenConnectSignIn
+import app.univpn.engine.openconnect.SignInResult
+import app.univpn.engine.openconnect.TrustedServers
 import app.univpn.platform.PlatformProbe
 import app.univpn.platform.RuntimeFiles
 import kotlinx.coroutines.Dispatchers
@@ -37,12 +41,11 @@ class OpenConnectEngine internal constructor(
     private val probe: PlatformProbe,
     private val session: NetworkManagerSession,
     private val runtimeFolder: Path?,
-    private val trusted: TrustedServers,
-    private val signIn: OpenConnectSignIn = OpenConnectSignIn(),
+    private val signIn: GatewaySignIn,
 ) : VpnEngine {
     /** [trusted] is UniVPN's own list of servers whose certificate the user has confirmed. */
     constructor(probe: PlatformProbe, trusted: Path, through: String? = null) :
-        this(probe, NetworkManagerSession(through = through), runtimeFolder(), TrustedServers(trusted))
+        this(probe, NetworkManagerSession(through = through), runtimeFolder(), GatewaySignIn(TrustedServers(trusted), OpenConnectSignIn()))
 
     private val log = LoggerFactory.getLogger(javaClass)
     override val id = "networkmanager-openconnect"
@@ -73,7 +76,7 @@ class OpenConnectEngine internal constructor(
         try {
             emit(EngineEvent.Progress(ConnectionPhase.AUTHENTICATING, "Signing in to the server."))
             val authority = profile.options[FieldKeys.CA_CERTIFICATE]?.takeIf { it.isNotBlank() }?.let { files.write("ca", (it.trim() + "\n").toByteArray()) }
-            val signedIn = when (val result = signIn(profile, guard, authority, given.getValue(SecretName.PASSWORD), credentials)) {
+            val signedIn = when (val result = signIn.run(profile, authority, given.getValue(SecretName.PASSWORD), credentials) { guard?.resolve(it) }) {
                 is SignInResult.Ok -> result.session
                 is SignInResult.Stop -> {
                     emit(result.ended)
@@ -83,7 +86,7 @@ class OpenConnectEngine internal constructor(
             val secrets = listOfNotNull(
                 "gateway" to signedIn.gateway, "cookie" to signedIn.cookie, "gwcert" to signedIn.fingerprint, signedIn.resolve?.let { "resolve" to it },
             ).toMap()
-            val data = mapOf("gateway" to address(profile), "protocol" to protocol(profile)) + SESSION.associate { "$it-flags" to NOT_SAVED }
+            val data = mapOf("gateway" to "${GatewaySignIn.server(profile)}", "protocol" to GatewaySignIn.protocol(profile)) + SESSION.associate { "$it-flags" to NOT_SAVED }
             val uuid = UUID.randomUUID().toString()
             emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Starting the connection."))
             emitAll(
@@ -107,66 +110,14 @@ class OpenConnectEngine internal constructor(
         }
     }
 
-    /**
-     * Many FortiGates only have the certificate they left the factory with, and nobody vouches for that. As with SSH, the user
-     * then confirms its fingerprint once, and from then on the server must have that key. The password is only sent after that.
-     */
-    private suspend fun signIn(profile: VpnProfile, guard: Guard?, authority: Path?, password: SecretValue, credentials: CredentialSource): SignInResult {
-        val arguments = arguments(profile, guard, authority)
-        // A certificate authority in the profile is the stricter wish.
-        if (profile.protocol != VpnProtocol.FORTINET || authority != null) return signIn.run(arguments, password, credentials)
-        val server = checkNotNull(profile.server).let { ServerAddress(it.host, it.port ?: 443) }
-        val known = trusted.find(server)
-        if (known != null) {
-            val pinned = signIn.run(arguments, password, credentials, known)
-            if (!pinned.distrusted) return pinned
-            // It may have a proper certificate by now. That needs no confirmation.
-            val proper = signIn.run(arguments, password, credentials)
-            if (proper.distrusted) return SignInResult.Stop(EngineEvent.Ended(EndReason.CONFIGURATION, OTHER_SERVER + trusted.file + "."), distrusted = true)
-            trusted.forget(server)
-            return proper
-        }
-        val first = signIn.run(arguments, password, credentials)
-        if (!first.distrusted) return first
-        val certificate = withContext(Dispatchers.IO) { ServerCertificate.read(server, guard?.resolve(server.host) ?: server.host) } ?: return first
-        val question = CredentialPrompt(
-            emptyList(), question = "Is this the right server?", accept = "Trust and connect",
-            message = "Nobody vouches for the certificate of $server. That's common for a FortiGate, but an impostor would look the same. " +
-                "Compare its SHA-256 fingerprint with the one from your administrator:\n\n${ServerCertificate.fingerprint(certificate)}\n\n" +
-                "If they differ, someone may be intercepting the connection. Your password hasn't been sent.",
-        )
-        if (credentials.ask(question) == null) return SignInResult.Stop(EngineEvent.Ended(EndReason.CANCELLED, "Cancelled."))
-        val pin = ServerCertificate.pin(certificate)
-        trusted.remember(server, pin)
-        return signIn.run(arguments, password, credentials, pin)
-    }
-
-    private val SignInResult.distrusted get() = this is SignInResult.Stop && distrusted
-
     override suspend fun cleanUp() {
         RuntimeFiles(runtimeFolder).removeLeftovers()
         removeLeftoverConnections(session, log)
     }
 
-    private fun protocol(profile: VpnProfile) = if (profile.protocol == VpnProtocol.FORTINET) "fortinet" else "anyconnect"
-    private fun address(profile: VpnProfile) = checkNotNull(profile.server).let { ServerAddress(it.host, it.port ?: 443).toString() }
-
-    private fun arguments(profile: VpnProfile, guard: Guard?, authority: Path?): List<String> = buildList {
-        val host = checkNotNull(profile.server).host
-        add("--protocol=${protocol(profile)}")
-        add("--user=${profile.username}")
-        authority?.let { add("--cafile=$it") }
-        profile.options[FieldKeys.ANYCONNECT_GROUP]?.takeIf { it.isNotBlank() }?.let { add("--authgroup=$it") }
-        guard?.resolve(host)?.takeIf { it != host }?.let { add("--resolve=$host:$it") }
-        val realm = profile.options[FieldKeys.FORTINET_REALM]?.trim('/', ' ')?.takeIf { it.isNotEmpty() }
-        add("https://${address(profile)}/${realm.orEmpty()}")
-    }
-
     private companion object {
         val SESSION = listOf("gateway", "cookie", "gwcert", "resolve")
         const val NOT_SAVED = "2"
-        const val OTHER_SERVER = "This server's certificate has changed since you trusted it. Someone may be intercepting the connection, so UniVPN didn't sign in. " +
-            "If your administrator confirms the change, remove the server's line from "
         val LOGIN_FAILED = 9..10
         val TUNNEL_TIME = 45.seconds
         val NO_TUNNEL = EngineEvent.Ended(EndReason.UNREACHABLE, "The server accepted your sign-in, but the VPN tunnel wasn't ready in time. If this happens again, restart your computer.")

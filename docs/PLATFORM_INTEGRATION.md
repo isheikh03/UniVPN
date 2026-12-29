@@ -93,15 +93,81 @@ In progress. `HostSystem.kt` chooses the parts for each system, and nothing else
 | Tray and notifications | Java's own support, which is reliable on Windows |
 | Second start | Leaves a file in `requests` in the data folder. The running copy sees it and shows its window |
 | Trusted certificates | The stores of Windows |
-| Engines | SSH, SOCKS5, HTTP and HTTPS proxies |
+| Engines | See [the engines](VPN_ENGINE_INTEGRATION.md#windows) |
+| Helper programs | They are put into a job, so Windows ends them when UniVPN ends, also after a crash |
+| Administrator rights | Asked for once, to set up WireGuard: UniVPN starts itself with these rights, adds one service and ends. For AnyConnect and Fortinet asked for at each connection: a second copy of UniVPN runs OpenConnect and ends with it. For the kill switch, see [below](#kill-switch-on-windows) |
+| Proxy setting | `InternetSetOption` of WinINet, which Windows' own settings page uses too. The previous values are written down first. A second copy of UniVPN waits until the first one ends, also in a crash, and puts them back. After a power failure, a `RunOnce` entry does it at the next sign-in. A change that the user made meanwhile stays |
 
-Not there yet: every other VPN type, the kill switch and the proxy setting of Windows. Add VPN marks the types that can't connect.
+### Kill switch on Windows
+
+`TrafficBlock` sets filters in the Windows Filtering Platform, which the firewall of Windows uses too. They apply to every program and to connections that are already open. The first rule that fits decides:
+
+| Rule | Traffic |
+|---|---|
+| Allowed | This computer itself |
+| Allowed | The addresses of the VPN's servers |
+| Allowed | The VPN's adapter, once the VPN is up |
+| **Blocked** | Name lookups (port 53) everywhere else, also to the router |
+| Allowed | "Keep outside the VPN", getting an address (DHCP), and the local network |
+| **Blocked** | Everything else, in both directions, IPv4 and IPv6, also from virtual machines behind this computer |
+
+- **Rights:** a second copy of UniVPN sets the filters. Windows asks once each time UniVPN is started, when a kill switch is first needed. This copy takes only three orders: block, let this adapter through, open. It lets no real network card through.
+- **Check:** UniVPN connects only after every filter is accepted and a test packet from UniVPN itself is refused. The packet goes to an address that is reserved for documentation. Every two seconds the second copy checks that the filters still exist.
+- **After a crash:** the filters stay, because they belong to no program. A key in the registry that Windows keeps only in memory says that they are there, so the next UniVPN finds them.
+- **Local network:** the second copy follows changes, for example to another Wi-Fi network.
+- **IKEv2:** the server's certificate must match the name that Windows is given, so UniVPN can't replace the name with an address. If Windows forgets the address while the internet is blocked, reconnecting fails, and you have to select **Connect** again.
+
+If the internet stays blocked, open UniVPN and select **Unblock internet**. If that doesn't work, choose **Restart** in the Start menu. **Shut down** may not be enough, because Windows' fast startup can keep the filters.
+
+Not there yet: IPsec with a group. Add VPN marks the types that can't connect.
+
+The kill switch, the proxy setting, AnyConnect and Fortinet are written, but **nothing of them has run on Windows yet**.
 
 The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows.
 
 ## macOS
 
-Not implemented. UniVPN shows a message and exits. It needs its own adapters, an Apple Developer account and a native Network Extension.
+A first version. **Nothing of it has run on a Mac yet.** The names and values below come from Apple's published headers and source code.
+
+| Part | How |
+|---|---|
+| Calls to macOS | Java's Foreign Function API, without extra libraries. Apple's libraries are loaded by their full path |
+| Passwords and keys | The keychain "login", as one item each with the service `UniVPN`. Apple's newer keychain is only for programs signed with a paid account |
+| Data | `~/Library/Application Support/UniVPN` |
+| Network status | The dynamic store of SystemConfiguration, read every 3 seconds. macOS doesn't tell other programs whether the internet can really be reached, so UniVPN shows "Not known" |
+| VPNs in the system settings | Shown with their state. UniVPN doesn't change them |
+| Light or dark | The setting `AppleInterfaceStyle` |
+| Start at sign-in | `~/Library/LaunchAgents/app.univpn.UniVPN.plist`. Only when UniVPN is in a folder where it stays |
+| Menu bar, Dock, notifications | Java's own support. Quit in the menu and signing out both stop the VPN first. macOS waits for that |
+| Background | UniVPN tells macOS that it is working, because macOS slows down programs without a visible window |
+| Second start | macOS shows the running copy by itself. If the program file is started directly, it works as on Windows |
+| Trusted certificates | The Keychain, only those that are trusted for websites |
+| Shadowsocks | `sslocal` from Homebrew or MacPorts. A small shell process ends it when UniVPN ends, also after a crash |
+| Proxy setting | Not changed yet, because macOS allows that only to administrators. The local proxy works, and UniVPN says how to enter it |
+| WireGuard | The official `wireguard-go`, which comes with UniVPN. The helper sets it up through its control socket |
+| OpenVPN | The official program from Homebrew or MacPorts. It gets its settings and keys through its input, never in a file |
+| Administrator rights | Only for WireGuard and OpenVPN, see below |
+
+### The helper
+
+Only an administrator may create a VPN on macOS. When a VPN needs it for the first time, UniVPN starts a second copy of itself with `AuthorizationExecuteWithPrivileges`, and macOS asks for the password. UniVPN never sees that password. Apple calls this function outdated, but its replacement only works for programs signed with a paid account.
+
+- **It stays ready until UniVPN ends**, so macOS asks once each time you use UniVPN. It ends its VPN when UniVPN ends or crashes.
+- **Only UniVPN can talk to it.** macOS makes the line between the two, and no other program can open it.
+- **It knows six orders:** start WireGuard, start OpenVPN, pass a line to OpenVPN, set the VPN's name servers, read the counters, stop. It checks everything in them again. No order can name a program or a file, and OpenVPN options that could run programs or read files are refused.
+
+What a VPN changes, and how it goes away:
+
+| Change | Taken back |
+|---|---|
+| Addresses and routes | They belong to the VPN's own interface (`utun`) and disappear with it, also after a crash. UniVPN never changes the route of your own network: it sends everything into the tunnel except the server's address |
+| OpenVPN's route to its server | The only route outside the tunnel. OpenVPN removes it, or the helper if OpenVPN had to be killed |
+| Name servers | An own entry in the dynamic store, next to those of your networks. macOS removes it when the helper ends, also after a crash |
+| A VPN whose helper was killed | It keeps running. The next helper ends it before it does anything else |
+
+IPv6 that a VPN doesn't carry is sent into the tunnel as well, where it ends.
+
+`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` builds and tests all of it on GitHub's Macs. `packaging/macos/vpn-lab.sh` connects real WireGuard and OpenVPN servers there. Neither has a result yet.
 
 ## System proxy
 

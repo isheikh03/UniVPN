@@ -1,4 +1,4 @@
-package app.univpn.engine.networkmanager
+package app.univpn.engine.openconnect
 
 import app.univpn.domain.CredentialPrompt
 import app.univpn.domain.PromptField
@@ -18,12 +18,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import java.io.IOException
+import java.nio.charset.Charset
 import kotlin.time.Duration.Companion.milliseconds
 
 /** What a sign-in produced: a session that is worthless to anyone after it ends. Contains secrets, so it has no readable [toString]. */
-internal class SignedIn(val gateway: String, val cookie: String, val fingerprint: String, val resolve: String?)
+class SignedIn(val gateway: String, val cookie: String, val fingerprint: String, val resolve: String?)
 
-internal sealed interface SignInResult {
+sealed interface SignInResult {
     class Ok(val session: SignedIn) : SignInResult
     /** [distrusted]: the server's certificate was refused, so nothing was sent. */
     class Stop(val ended: EngineEvent.Ended, val distrusted: Boolean = false) : SignInResult
@@ -31,13 +32,14 @@ internal sealed interface SignInResult {
 
 /**
  * Signs in to a company gateway with the openconnect program, as the normal user. The password goes through its
- * standard input, never its command line. It checks the server's certificate before anything is sent.
+ * standard input, never its command line. It checks the server's certificate before anything is sent. It reads text in [charset].
  */
-internal class OpenConnectSignIn(private val program: String = "openconnect") {
+class OpenConnectSignIn(private val program: String = "openconnect", private val charset: Charset = Charsets.UTF_8) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     /** With a [pin], the server must have exactly that key, whoever vouches for it. */
     suspend fun run(arguments: List<String>, password: SecretValue, credentials: CredentialSource, pin: String? = null): SignInResult = withContext(Dispatchers.IO) {
+        if (!password.use { charset.newEncoder().canEncode(String(it)) }) return@withContext SignInResult.Stop(EngineEvent.Ended(EndReason.CONFIGURATION, UNKNOWN_LETTERS))
         val process = try {
             ProcessBuilder(listOf(program, "--authenticate", "--passwd-on-stdin") + listOfNotNull(pin?.let { "--servercert=$it" }) + arguments).apply { environment()["LC_ALL"] = "C" }.start()
         } catch (e: IOException) {
@@ -47,8 +49,8 @@ internal class OpenConnectSignIn(private val program: String = "openconnect") {
         coroutineScope {
             try {
                 val result = async { process.inputStream.bufferedReader().readText() }
-                process.send(password.use { String(it) })
-                val conversation = Conversation(credentials, process, pin != null)
+                process.send(password.use { String(it) }, charset)
+                val conversation = Conversation(credentials, process, charset, pin != null)
                 val stopped = conversation.follow(chunks(process))
                 if (stopped != null) return@coroutineScope stopped
                 val session = if (process.waitFor() == 0) parse(result.await()) else null
@@ -76,7 +78,7 @@ internal class OpenConnectSignIn(private val program: String = "openconnect") {
     }
 
     /** openconnect writes for people: messages in whole lines, and questions in a line it leaves open. */
-    private class Conversation(private val credentials: CredentialSource, private val process: Process, private val pinned: Boolean) {
+    private class Conversation(private val credentials: CredentialSource, private val process: Process, private val charset: Charset, private val pinned: Boolean) {
         val lines = mutableListOf<String>()
         private var open = ""
         private var round = 0
@@ -111,12 +113,13 @@ internal class OpenConnectSignIn(private val program: String = "openconnect") {
             val reply = credentials.ask(CredentialPrompt(listOf(PromptField(ANSWER, label, visible = !hidden, oneTime = true)), messages.lastOrNull()))
                 ?: return SignInResult.Stop(EngineEvent.Ended(EndReason.CANCELLED, "Cancelled."))
             open = ""
-            process.send(reply.getValue(ANSWER).consume { String(it) })
+            process.send(reply.getValue(ANSWER).consume { String(it) }, charset)
             return null
         }
     }
 
     companion object {
+        private const val UNKNOWN_LETTERS = "Your password has letters that Windows can't hand over to OpenConnect with your language settings, so UniVPN did not sign in."
         private val PAUSE = 400.milliseconds
         private val ANSWER = SecretName("sign-in-answer")
         private val NOISE = Regex("^(POST|GET|Connected|Attempting|SSL|XML|Got|Failed to read|Using|Please enter your username)", RegexOption.IGNORE_CASE)
@@ -127,8 +130,8 @@ internal class OpenConnectSignIn(private val program: String = "openconnect") {
         private val PASSWORD = Regex("pass|pin|code|token|secret|response|answer", RegexOption.IGNORE_CASE)
         private val REFUSAL = EngineEvent.Ended(EndReason.AUTHENTICATION, "The server didn't accept your sign-in details.", canAskAgain = true)
 
-        private fun Process.send(line: String) = try {
-            outputStream.write((line + "\n").toByteArray())
+        private fun Process.send(line: String, charset: Charset) = try {
+            outputStream.write((line + "\n").toByteArray(charset))
             outputStream.flush()
         } catch (_: IOException) {
             // It has already ended. Its messages say why.

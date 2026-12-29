@@ -177,7 +177,7 @@ internal object Trust {
     fun context(extra: String?, system: Path? = SystemCertificates.file()): SSLContext {
         val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
         val builtIn = managers(null).flatMap { it.acceptedIssuers.toList() }
-        val fromSystem = system?.takeIf(Files::isReadable)?.let { certificates(Files.readAllBytes(it)) } ?: windows()
+        val fromSystem = system?.takeIf(Files::isReadable)?.let { certificates(Files.readAllBytes(it)) } ?: (windows() + mac())
         (builtIn + fromSystem + extra?.let { certificates(it.toByteArray()) }.orEmpty())
             .forEachIndexed { i, certificate -> store.setCertificateEntry("ca$i", certificate) }
         return SSLContext.getInstance("TLS").apply { init(null, managers(store).toTypedArray(), null) }
@@ -189,6 +189,21 @@ internal object Trust {
             val store = KeyStore.getInstance(name).apply { load(null, null) }
             store.aliases().toList().mapNotNull { store.getCertificate(it) as? X509Certificate }
         }
+
+    /** The authorities that macOS trusts for websites, among them those that a user or a company added to the Keychain. Empty on other systems. */
+    private fun mac(): List<X509Certificate> = if (Security.getProvider("Apple") == null) emptyList() else
+        listOf("KeychainStore-ROOT", "KeychainStore").flatMap { name ->
+            val store = KeyStore.getInstance(name).apply { load(null, null) }
+            store.aliases().toList().filter(store::isCertificateEntry).mapNotNull { store.getEntry(it, null) as? KeyStore.TrustedCertificateEntry }
+                .filter { entry -> forWebsites(entry.attributes.firstOrNull { it.name == TRUSTED_FOR }?.value) }.mapNotNull { it.trustedCertificate as? X509Certificate }
+        }
+
+    /** An authority can also be trusted for other things only, such as signed mail. */
+    internal fun forWebsites(purposes: String?): Boolean = purposes != null && (ANYTHING in purposes || APPLE_SSL in purposes)
+
+    private const val TRUSTED_FOR = "2.16.840.1.113894.746875.1.1"
+    private const val ANYTHING = "2.5.29.37.0"
+    private const val APPLE_SSL = "1.2.840.113635.100.1.3"
 
     fun certificates(pem: ByteArray): List<X509Certificate> = try {
         CertificateFactory.getInstance("X.509").generateCertificates(ByteArrayInputStream(pem)).map { it as X509Certificate }

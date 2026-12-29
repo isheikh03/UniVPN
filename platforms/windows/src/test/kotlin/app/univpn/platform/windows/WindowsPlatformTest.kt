@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
-private class MemoryRegistry(val values: MutableMap<String, Any> = mutableMapOf()) : UserRegistry {
+internal class MemoryRegistry(val values: MutableMap<String, Any> = mutableMapOf()) : UserRegistry {
     override fun text(key: String, name: String) = values["$key|$name"] as? String
     override fun number(key: String, name: String) = values["$key|$name"] as? Int
     override fun bytes(key: String, name: String) = values["$key|$name"] as? ByteArray
@@ -125,7 +125,8 @@ class WindowsPlatformTest {
         }
         val wifi = adapter(71, "WLAN ü", adapter(24, "Loopback"))
         val v6 = holder(64, socket(0x20, 1, 0xd, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)).also { it.set(ValueLayout.JAVA_BYTE, 56, 64) }
-        wifi.set(ValueLayout.ADDRESS, 24, holder(64, socket(192, 0, 2, 10), v6).also { it.set(ValueLayout.JAVA_BYTE, 56, 24) })
+        val notYet = holder(64, socket(192, 0, 2, 99), v6).also { it.set(ValueLayout.JAVA_INT, 40, 1) }
+        wifi.set(ValueLayout.ADDRESS, 24, holder(64, socket(192, 0, 2, 10), notYet).also { it.set(ValueLayout.JAVA_BYTE, 56, 24) })
         wifi.set(ValueLayout.ADDRESS, 48, holder(32, socket(192, 0, 2, 53)))
         wifi.set(ValueLayout.ADDRESS, 208, holder(32, socket(192, 0, 2, 1)))
 

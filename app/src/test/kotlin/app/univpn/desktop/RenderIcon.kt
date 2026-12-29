@@ -21,16 +21,24 @@ import java.nio.file.Path
 
 /** `./gradlew :app:renderIcon` draws the application icon from the same logo the UI uses. */
 fun main(args: Array<String>) {
-    args.forEach { file -> Files.write(Path.of(file), if (file.endsWith(".ico")) ico(listOf(16, 20, 24, 32, 40, 48, 64, 256)) else png(512)) }
+    args.forEach { file ->
+        Files.write(
+            Path.of(file),
+            when (file.substringAfterLast('.')) {
+                "ico" -> ico(listOf(16, 20, 24, 32, 40, 48, 64, 256))
+                "icns" -> icns()
+                else -> png(512)
+            },
+        )
+    }
 }
 
-private fun png(size: Int): ByteArray {
+/** Without [wanted], small icons get no margin, because they need every pixel. */
+private fun png(size: Int, wanted: Float = if (size <= 48) 0f else 24f): ByteArray {
     val scene = ImageComposeScene(size, size) {
         val unit = with(LocalDensity.current) { size.toDp() } / 512
-        // Small icons need every pixel, so they get no margin.
-        val margin = if (size <= 48) 0f else 24f
-        Box(Modifier.fillMaxSize().padding(unit * margin).background(UniColors.Light.accent, RoundedCornerShape(unit * 108)), Alignment.Center) {
-            Icon(UniIcons.Logo, null, Modifier.size(unit * (396 - margin)), Color.White)
+        Box(Modifier.fillMaxSize().padding(unit * wanted).background(UniColors.Light.accent, RoundedCornerShape(unit * 108)), Alignment.Center) {
+            Icon(UniIcons.Logo, null, Modifier.size(unit * (396 - wanted)), Color.White)
         }
     }
     return checkNotNull(scene.render().encodeToData()).bytes.also { scene.close() }
@@ -49,5 +57,14 @@ private fun ico(sizes: List<Int>): ByteArray {
         offset += image.size
     }
     images.forEach(out::put)
+    return out.array()
+}
+
+/** The icon format of macOS: a PNG for each size, under Apple's name for it. All programs there leave the same margin. */
+private fun icns(): ByteArray {
+    val images = listOf("ic11" to 32, "ic12" to 64, "ic07" to 128, "ic13" to 256, "ic08" to 256, "ic14" to 512, "ic09" to 512, "ic10" to 1024).map { (name, size) -> name to png(size, 50f) }
+    val out = ByteBuffer.allocate(8 + images.sumOf { it.second.size + 8 })
+    out.put("icns".toByteArray()).putInt(out.capacity())
+    images.forEach { (name, image) -> out.put(name.toByteArray()).putInt(image.size + 8).put(image) }
     return out.array()
 }

@@ -1,7 +1,7 @@
-package app.univpn.application.importing
+package app.univpn.domain
 
-/** How the importer treats each OpenVPN directive. Anything not listed here is dropped with a notice. */
-internal object OpenVpnDirectives {
+/** How UniVPN treats each OpenVPN directive of a profile. The importer drops everything that isn't listed here, with a notice. */
+object OpenVpnDirectives {
     /** Run programs, load code, change the working environment or open a control channel. */
     val BLOCKED = setOf(
         "up", "down", "route-up", "route-pre-down", "ipchange", "client-connect", "client-disconnect",
