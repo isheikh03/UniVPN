@@ -14,6 +14,7 @@ import java.nio.CharBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
+import java.security.Security
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -176,11 +177,18 @@ internal object Trust {
     fun context(extra: String?, system: Path? = SystemCertificates.file()): SSLContext {
         val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
         val builtIn = managers(null).flatMap { it.acceptedIssuers.toList() }
-        val fromSystem = system?.takeIf(Files::isReadable)?.let { certificates(Files.readAllBytes(it)) }.orEmpty()
+        val fromSystem = system?.takeIf(Files::isReadable)?.let { certificates(Files.readAllBytes(it)) } ?: windows()
         (builtIn + fromSystem + extra?.let { certificates(it.toByteArray()) }.orEmpty())
             .forEachIndexed { i, certificate -> store.setCertificateEntry("ca$i", certificate) }
         return SSLContext.getInstance("TLS").apply { init(null, managers(store).toTypedArray(), null) }
     }
+
+    /** The authorities that Windows trusts, among them those that a company adds to its computers. Empty on other systems. */
+    private fun windows(): List<X509Certificate> = if (Security.getProvider("SunMSCAPI") == null) emptyList() else
+        listOf("Windows-ROOT-CURRENTUSER", "Windows-ROOT-LOCALMACHINE").flatMap { name ->
+            val store = KeyStore.getInstance(name).apply { load(null, null) }
+            store.aliases().toList().mapNotNull { store.getCertificate(it) as? X509Certificate }
+        }
 
     fun certificates(pem: ByteArray): List<X509Certificate> = try {
         CertificateFactory.getInstance("X.509").generateCertificates(ByteArrayInputStream(pem)).map { it as X509Certificate }

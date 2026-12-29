@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.univpn.desktop.LocalHost
 import app.univpn.desktop.design.ButtonKind
 import app.univpn.desktop.design.EmptyState
 import app.univpn.desktop.design.Heading
@@ -174,7 +175,7 @@ private fun Details(profile: VpnProfile, state: ProfilesState, model: ProfilesVi
             profile.options[field.key]?.let { Fact(field.label, if (field.key == "ca-certificate") "Saved" else it) }
         }
         Fact("Group", state.groups.firstOrNull { it.id == profile.groupId }?.name ?: "None")
-        Fact("Saved credentials", if (profile.secrets.isEmpty()) "None" else "${profile.secrets.size} in the system keyring")
+        Fact("Saved credentials", if (profile.secrets.isEmpty()) "None" else "${profile.secrets.size} in ${LocalHost.current.vaultName}")
         Fact("Last connected", profile.lastConnectedAt?.let(::formatTime) ?: "Never")
         Fact("Added", formatTime(profile.createdAt))
     }
@@ -185,7 +186,7 @@ private fun Details(profile: VpnProfile, state: ProfilesState, model: ProfilesVi
                 Heading("Imported settings", Modifier.weight(1f))
                 UniButton(if (open) "Hide" else "Show", { open = !open }, kind = ButtonKind.QUIET)
             }
-            Muted("Private keys were moved to the system keyring and aren't shown here.")
+            Muted("Private keys were moved to ${LocalHost.current.vaultName} and aren't shown here.")
             if (open) {
                 Rule()
                 SelectionContainer { Text(config, style = Uni.type.small.copy(fontFamily = FontFamily.Monospace)) }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.univpn.desktop.LocalHost
 import app.univpn.desktop.design.ButtonKind
 import app.univpn.desktop.design.Muted
 import app.univpn.desktop.design.Notice
@@ -67,7 +68,7 @@ fun OnboardingScreen(state: DiagnosticsState, model: DiagnosticsViewModel, onFin
                 SetupStep.PERMISSIONS -> {
                     Title("What UniVPN can access")
                     UniCard {
-                        Permission("Your keyring", "To save passwords and keys securely. Your system may ask you to unlock it.")
+                        Permission(LocalHost.current.vaultName.replaceFirstChar(Char::uppercase), "To save passwords and keys securely.")
                         Permission("Files you choose", "To import VPN configurations and save backups.")
                         Permission("Network settings", "To set up a VPN when you connect, and undo it when you disconnect. Your other connections stay as they are.")
                     }

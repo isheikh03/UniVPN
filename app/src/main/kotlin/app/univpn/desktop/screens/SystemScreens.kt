@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.univpn.application.SystemReport
 import app.univpn.application.ports.DatabaseInfo
 import app.univpn.application.ports.VaultStatus
+import app.univpn.desktop.LocalHost
 import app.univpn.desktop.AppVersion
 import app.univpn.desktop.design.ButtonKind
 import app.univpn.desktop.design.Dot
@@ -226,8 +227,8 @@ fun SettingsScreen(
             SettingRow(
                 "Saved credentials",
                 when (val v = state.vault) {
-                    is VaultStatus.Ready -> "Kept in your system keyring."
-                    is VaultStatus.Locked -> "Kept in your system keyring, which is locked right now."
+                    is VaultStatus.Ready -> "Kept in ${LocalHost.current.vaultName}."
+                    is VaultStatus.Locked -> "Kept in ${LocalHost.current.vaultName}, which is locked right now."
                     is VaultStatus.Unavailable -> "${v.reason} ${v.guidance}"
                     null -> null
                 },
@@ -253,7 +254,7 @@ fun SettingsScreen(
     }
     when (dialog) {
         SettingsDialog.FORGET -> UniDialog("Remove all saved credentials?", "Remove all", { dialog = null; model.forgetCredentials() }, { dialog = null }, danger = true) {
-            Text("Every password and key saved by UniVPN will be deleted from your keyring. Profiles that were imported with a private key will need to be imported again.")
+            Text("Every password and key saved by UniVPN will be deleted from ${LocalHost.current.vaultName}. Profiles that were imported with a private key will need to be imported again.")
         }
         SettingsDialog.RESTORE -> UniDialog("Restore a backup?", "Choose backup", { dialog = null; onRestore() }, { dialog = null }) {
             Text("Your current profiles, history and settings will be replaced. UniVPN keeps a copy of them in its backups folder.")
@@ -308,7 +309,7 @@ private fun AboutCards(onOpenLink: (String) -> Unit) {
                 Muted("Version ${AppVersion.name}")
             }
         }
-        Text("This is an early version. It runs on Linux and connects every VPN type it offers except PPTP, which is not secure.")
+        Text(LocalHost.current.state)
     }
     UniCard {
         Heading("Developer")
@@ -318,7 +319,7 @@ private fun AboutCards(onOpenLink: (String) -> Unit) {
     }
     UniCard {
         Heading("Privacy")
-        Text("UniVPN sends nothing about you anywhere. Profiles stay in a private folder on this computer, and passwords and keys stay in your system keyring.")
+        Text("UniVPN sends nothing about you anywhere. Profiles stay in a private folder on this computer, and passwords and keys stay in ${LocalHost.current.vaultName}.")
     }
 }
 

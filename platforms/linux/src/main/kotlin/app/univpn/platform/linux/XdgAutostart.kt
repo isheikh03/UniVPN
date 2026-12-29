@@ -33,7 +33,7 @@ class XdgAutostart(private val configHome: Path, private val launcher: Path?) : 
             Type=Application
             Name=UniVPN
             Comment=Start UniVPN when you sign in
-            Exec="$command" $BACKGROUND
+            Exec="$command" ${AutostartManager.BACKGROUND}
             Icon=univpn
             Terminal=false
             """.trimIndent() + "\n",
@@ -42,9 +42,6 @@ class XdgAutostart(private val configHome: Path, private val launcher: Path?) : 
     }
 
     companion object {
-        /** Start without a window if the user allows running in the background. */
-        const val BACKGROUND = "--background"
-
         fun configHome(environment: Map<String, String> = System.getenv()): Path =
             environment["XDG_CONFIG_HOME"]?.takeIf { it.startsWith("/") }?.let(Path::of)
                 ?: Path.of(System.getProperty("user.home"), ".config")

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.univpn.application.Readiness
 import app.univpn.application.ports.VaultStatus
+import app.univpn.desktop.LocalHost
 import app.univpn.desktop.design.ButtonKind
 import app.univpn.desktop.design.Heading
 import app.univpn.desktop.design.Muted
@@ -128,6 +129,7 @@ private fun ChooseType(showLegacy: Boolean, onPickFile: () -> Unit, model: AddVp
                         Column(Modifier.weight(1f)) {
                             Text(protocol.displayName, style = Uni.type.bodyStrong)
                             Muted(protocol.summary)
+                            if (!model.canConnect(protocol)) Text("Can be saved, but not connected yet", style = Uni.type.small, color = c.warn)
                         }
                         Icon(UniIcons.ChevronRight, null, Modifier.size(18.dp), c.muted)
                     }
@@ -163,7 +165,7 @@ private fun ImportFile(state: AddVpnState, onPickFile: () -> Unit, model: AddVpn
                 val server = imported.values[FieldKeys.HOST]?.let { ServerAddress(it, imported.values[FieldKeys.PORT]?.toIntOrNull()).toString() }
                     ?: imported.values[FieldKeys.wgPeer(0, "endpoint")]
                 server?.let { Fact("Server", it) }
-                if (imported.secrets.isNotEmpty()) Fact("Private keys", "${imported.secrets.size} found. They will be stored in the system keyring.")
+                if (imported.secrets.isNotEmpty()) Fact("Private keys", "${imported.secrets.size} found. They will be stored in ${LocalHost.current.vaultName}.")
                 UniTextField("Name", state.name, model::setName, required = true, error = state.errors[ProfileValidator.NAME_FIELD])
                 // The file already answers the rest.
                 ProtocolFields(state.fields(FieldSection.CONNECTION).filter { it.kind == FieldKind.CHOICE }, state.values, state.secrets, state.errors, model::setField)
@@ -215,7 +217,7 @@ private fun Credentials(state: AddVpnState, model: AddVpnViewModel) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(UniIcons.Lock, null, Modifier.size(18.dp), Uni.colors.muted)
-            Muted("Passwords and keys are saved in your system keyring, never in UniVPN's own files.")
+            Muted("Passwords and keys are saved in ${LocalHost.current.vaultName}, never in UniVPN's own files.")
         }
     }
 }

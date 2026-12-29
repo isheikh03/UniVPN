@@ -1,5 +1,6 @@
 package app.univpn.engine.proxy
 
+import app.univpn.platform.OwnerOnly
 import net.schmizz.sshj.common.Buffer
 import net.schmizz.sshj.common.KeyType
 import net.schmizz.sshj.transport.verification.OpenSSHKnownHosts
@@ -9,7 +10,6 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption.APPEND
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
-import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.util.Base64
@@ -47,8 +47,7 @@ internal class HostKeys(private val own: Path, private val others: List<Path>) {
     fun remember(host: String, port: Int, key: PublicKey) {
         val name = if (port == 22) host else "[$host]:$port"
         val line = "$name ${KeyType.fromKey(key)} ${Base64.getEncoder().encodeToString(encoded(key))}\n"
-        val mode = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-        Files.newByteChannel(own, setOf(CREATE, WRITE, APPEND), mode).use { it.write(java.nio.ByteBuffer.wrap(line.toByteArray())) }
+        Files.newByteChannel(own, setOf(CREATE, WRITE, APPEND), *OwnerOnly.newFile).use { it.write(java.nio.ByteBuffer.wrap(line.toByteArray())) }
     }
 
     companion object {

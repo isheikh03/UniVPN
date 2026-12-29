@@ -39,4 +39,9 @@ interface AutostartManager {
     val unavailableReason: String?
     suspend fun isEnabled(): Boolean
     suspend fun setEnabled(enabled: Boolean)
+
+    companion object {
+        /** Start without a window if the user allows running in the background. */
+        const val BACKGROUND = "--background"
+    }
 }

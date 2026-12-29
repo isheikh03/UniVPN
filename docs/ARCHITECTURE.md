@@ -6,8 +6,9 @@ UniVPN is a modular monolith with ports and adapters. The core knows nothing abo
 graph TD
     app[":app<br/>Compose UI, view models, wiring"]
     persistence[":infrastructure:persistence<br/>SQLite, Flyway"]
-    security[":infrastructure:security<br/>Secret Service vault"]
+    security[":infrastructure:security<br/>Secret Service and Credential Manager vaults"]
     linux[":platforms:linux<br/>NetworkManager, theme, autostart"]
+    windows[":platforms:windows<br/>Credential Manager, network, theme, autostart"]
     nm[":engines:networkmanager<br/>all VPN types, kill switch"]
     px[":engines:proxy<br/>SSH, proxies, Shadowsocks"]
     application[":core:application<br/>use cases, ports, importers"]
@@ -15,10 +16,11 @@ graph TD
     platform[":core:platform-spi"]
     domain[":core:domain<br/>pure Kotlin"]
 
-    app --> persistence & security & linux & nm & px & application
+    app --> persistence & security & linux & windows & nm & px & application
     persistence --> application
-    security --> application
+    security --> application & windows
     linux --> platform
+    windows --> platform
     nm --> engine & linux
     px --> engine & platform
     application --> domain & engine & platform
@@ -30,7 +32,7 @@ graph TD
 1. `:core:domain` has no dependencies.
 2. Core modules never import Compose, JDBC, D-Bus, Koin or AWT.
 3. Screens never touch persistence, the vault, D-Bus or processes. They receive state and call a view model.
-4. Only `AppGraph.kt` knows the concrete adapters.
+4. Only `AppGraph.kt` and `HostSystem.kt` know the concrete adapters. `HostSystem.kt` chooses the ones for the operating system.
 
 `ArchitectureTest` fails the build when a rule is broken.
 

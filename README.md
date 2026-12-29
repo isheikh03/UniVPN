@@ -28,7 +28,8 @@ A desktop VPN client for Linux, with Windows and macOS planned. Version 0.13.3 i
 | Running in the background with a tray icon and notifications, starting at sign-in, connecting at start | Works. The tray icon needs a desktop that shows them |
 | Connection history with the steps of each connection | Works |
 | PPTP, split tunneling by app | Not implemented |
-| Windows and macOS | Not implemented |
+| Windows | In progress: SSH tunnels and proxies. Not yet tested on a real Windows |
+| macOS | Not implemented |
 
 ## Quick start
 

@@ -9,10 +9,19 @@
 | 5 | SSH tunnels, SOCKS5, HTTP and HTTPS proxies, Shadowsocks | Done |
 | 6 | Tray, notifications, background operation | Done |
 | 7 | IKEv2/IPsec, company VPNs, kill switch, split tunneling, DNS, IPv6 | Done, see the note |
-| 8 | Windows and macOS | Waiting for a Windows and a macOS computer |
+| 8 | Windows and macOS | Windows in progress, see below. macOS not started |
 | 9 | Security review, signing, AppImage and RPM, release testing | Done for Linux, see below |
 
 Phase 7 leaves out two things: split tunneling by app, which needs a helper with administrator rights, and PPTP, which is insecure. Fortinet was tested against a simulated gateway and one real FortiGate.
+
+## Windows, step by step
+
+| Step | Content | Status |
+|---|---|---|
+| 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. The app runs under Wine; the tests on a real Windows are next |
+| 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | Planned |
+| 3 | OpenVPN and WireGuard, which need a small service with administrator rights | Planned |
+| 4 | Kill switch, company VPNs, the proxy setting of Windows | Planned |
 
 ## Before a public release
 
@@ -22,7 +31,8 @@ These need a decision, an account or another person:
 - **Automatic updates.** They need a place to download from, such as a package repository, and the signing key. Until then, users install new versions by hand. UniVPN never checks for updates.
 - **An independent security audit.** The review so far was done by the author of the code.
 - **Real servers.** At least one real Cisco ASA and Windows VPN server, and a FortiGate with one-time codes.
-- **Windows and macOS.** Each needs its own engines, credential storage and installer, built and tested there. macOS also needs a paid Apple Developer account.
+- **Windows.** An installer without a paid code-signing certificate makes Windows show a warning.
+- **macOS.** A paid Apple Developer account, for signing and for the Network Extension.
 - **Accessibility** with a screen reader has not been tested.
 
 ## Open decisions

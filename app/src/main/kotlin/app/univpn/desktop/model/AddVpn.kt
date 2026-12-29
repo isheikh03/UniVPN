@@ -88,6 +88,8 @@ class AddVpnViewModel(
     val showLegacy: StateFlow<Boolean> =
         settings.observe().map { it.showLegacyProtocols }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    fun canConnect(protocol: VpnProtocol): Boolean = coordinator.hasEngine(protocol)
+
     fun reset() {
         mutable.value.imported?.secrets?.values?.forEach(SecretValue::close)
         mutable.value = AddVpnState()

@@ -74,4 +74,4 @@ Your data stays. To remove it as well:
 
 ## Not available yet
 
-Windows and macOS packages, automatic updates, and packages signed by a published key.
+A tested Windows package, a macOS package, automatic updates, and packages signed by a published key.

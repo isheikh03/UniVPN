@@ -107,6 +107,9 @@ class ConnectionCoordinator(
     private val lock = Any()
     private var session: Session? = null
 
+    /** False when no engine on this system can connect the type, whatever the user installs. */
+    fun hasEngine(protocol: VpnProtocol): Boolean = registry.engineFor(protocol) != null
+
     suspend fun readiness(protocol: VpnProtocol): Readiness {
         val engine = registry.engineFor(protocol) ?: return Readiness.Blocked(
             title = "${protocol.displayName} can't connect yet",

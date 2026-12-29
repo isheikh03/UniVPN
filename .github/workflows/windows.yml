@@ -1,0 +1,51 @@
+# Tests UniVPN on a real Windows, builds the installer and tries that too.
+name: Windows
+
+on:
+  push:
+    branches: [windows, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Start an SSH server for the tests
+        shell: pwsh
+        run: packaging/windows/ssh-server.ps1
+      - name: Test
+        run: ./gradlew.bat check --stacktrace
+      - name: Build the installer
+        run: ./gradlew.bat :app:packageMsi --stacktrace
+      - name: Install, start and remove UniVPN
+        shell: pwsh
+        run: packaging/windows/test.ps1
+      - name: Show the results on the page of the run
+        if: always()
+        shell: pwsh
+        run: packaging/windows/report.ps1
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            app/build/compose/binaries/main/msi/*.msi
+            build/windows-test/**
+            **/build/reports/tests/**
+            **/build/test-results/**/*.xml

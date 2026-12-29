@@ -1,0 +1,18 @@
+# Turns the results of the tests into notes on the page of the GitHub run, so that nobody has to search the log.
+$root = Resolve-Path "$PSScriptRoot\..\.."
+function Note($kind, $title, $text) {
+  if ($text.Length -gt 3500) { $text = $text.Substring(0, 3500) }
+  "::$kind title=$title::" + $text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+}
+$count = @{ tests = 0; skipped = 0; failed = 0 }
+Get-ChildItem $root -Recurse -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'test-results' } | ForEach-Object {
+  $suite = ([xml](Get-Content $_.FullName -Raw)).testsuite
+  $count.tests += [int]$suite.tests; $count.skipped += [int]$suite.skipped; $count.failed += [int]$suite.failures + [int]$suite.errors
+  foreach ($case in $suite.testcase) { if ($case.failure) { Note 'error' "$($suite.name)" "$($case.name)`n$($case.failure.'#text')" } }
+  if ($suite.name -match 'RealWindowsTest') { Note 'notice' 'What Windows answered' "$($suite.'system-out'.'#cdata-section')" }
+}
+Note 'notice' 'Tests' "$($count.tests) tests, $($count.failed) failed, $($count.skipped) skipped"
+$installer = "$root\build\windows-test\result.txt"
+if (Test-Path $installer) { Note 'notice' 'Installer' (Get-Content $installer -Raw) }
+$ssh = "$env:RUNNER_TEMP\ssh\log"
+if ((Test-Path $ssh) -and $count.failed) { Note 'notice' 'SSH server' ((Get-Content $ssh -Tail 30) -join "`n") }
