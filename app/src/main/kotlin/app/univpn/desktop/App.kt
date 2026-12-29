@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
@@ -215,11 +216,11 @@ private fun Sidebar(current: Destination, connection: ConnectionState, onOpen: (
     }
 }
 
-/** Ctrl+1 to Ctrl+8 open the sidebar items and Ctrl+N starts Add VPN. Ctrl+Q quits. */
-fun handleShortcut(event: KeyEvent, open: (Destination) -> Unit, quit: () -> Unit = {}): Boolean {
-    if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return false
-    if (event.key == Key.Q) {
-        quit()
+/** Ctrl+1 to Ctrl+8 open the sidebar items and Ctrl+N starts Add VPN. Ctrl+Q quits. A Mac uses Command instead, and Command+W closes the window. */
+fun handleShortcut(event: KeyEvent, open: (Destination) -> Unit, quit: () -> Unit = {}, close: () -> Unit = {}, mac: Boolean = false): Boolean {
+    if (event.type != KeyEventType.KeyDown || !(if (mac) event.isMetaPressed else event.isCtrlPressed)) return false
+    if (event.key == Key.Q || mac && event.key == Key.W) {
+        if (event.key == Key.Q) quit() else close()
         return true
     }
     val target = if (event.key == Key.N) Destination.ADD else {

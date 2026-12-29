@@ -11,6 +11,7 @@ dependencies {
     implementation(project(":infrastructure:persistence"))
     implementation(project(":infrastructure:security"))
     implementation(project(":platforms:linux"))
+    implementation(project(":platforms:macos"))
     implementation(project(":platforms:windows"))
     implementation(project(":engines:networkmanager"))
     implementation(project(":engines:proxy"))
@@ -88,7 +89,7 @@ tasks.register<JavaExec>("renderIcon") {
     mainClass = "app.univpn.desktop.RenderIconKt"
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    args(file("src/main/resources/univpn.png").path, rootProject.file("packaging/linux/univpn.png").path, rootProject.file("packaging/windows/univpn.ico").path)
+    args(file("src/main/resources/univpn.png").path, rootProject.file("packaging/linux/univpn.png").path, rootProject.file("packaging/windows/univpn.ico").path, rootProject.file("packaging/macos/univpn.icns").path)
 }
 
 tasks.register("labClasspath") {

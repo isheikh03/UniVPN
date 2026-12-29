@@ -1,6 +1,6 @@
 # UniVPN
 
-A desktop VPN client for Linux, with an early version for Windows. macOS is planned. Version 0.13.3 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
+A desktop VPN client for Linux, with an early version for Windows and a first one for macOS that you have to build yourself. Version 0.13.3 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
@@ -49,7 +49,7 @@ For 64-bit computers (x86-64). Java is included.
 | Connection history with the steps of each connection | Works |
 | PPTP, split tunneling by app | Not implemented |
 | Windows | Early version, see [Download](#download) |
-| macOS | Not implemented |
+| macOS | First version, for SSH tunnels, proxies and Shadowsocks. Never tried on a Mac, so there is no download. See the [roadmap](docs/ROADMAP.md#macos-step-by-step) |
 
 ## Quick start
 
@@ -58,6 +58,7 @@ For 64-bit computers (x86-64). Java is included.
 ./gradlew check             # all automated tests
 packaging/linux/build.sh    # build the .deb, .rpm and AppImage
 packaging/windows/build.sh  # build the Windows installer, also on Linux
+packaging/macos/build.sh    # build UniVPN.app for Macs, also on Linux
 ```
 
 You need Java 17 or newer to start Gradle. It downloads JDK 25 for the build by itself.

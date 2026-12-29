@@ -6,9 +6,10 @@ UniVPN is a modular monolith with ports and adapters. The core knows nothing abo
 graph TD
     app[":app<br/>Compose UI, view models, wiring"]
     persistence[":infrastructure:persistence<br/>SQLite, Flyway"]
-    security[":infrastructure:security<br/>Secret Service and Credential Manager vaults"]
+    security[":infrastructure:security<br/>Secret Service, Credential Manager and Keychain vaults"]
     linux[":platforms:linux<br/>NetworkManager, theme, autostart"]
     windows[":platforms:windows<br/>Credential Manager, network, theme, autostart"]
+    macos[":platforms:macos<br/>Keychain, network, theme, autostart"]
     nm[":engines:networkmanager<br/>all VPN types, kill switch"]
     oc[":engines:openconnect<br/>sign-in for AnyConnect and Fortinet"]
     ra[":engines:remoteaccess<br/>IKEv2, L2TP, SSTP on Windows"]
@@ -19,11 +20,12 @@ graph TD
     platform[":core:platform-spi"]
     domain[":core:domain<br/>pure Kotlin"]
 
-    app --> persistence & security & linux & windows & nm & ra & wc & px & application
+    app --> persistence & security & linux & windows & macos & nm & ra & wc & px & application
     persistence --> application
-    security --> application & windows
+    security --> application & windows & macos
     linux --> platform
     windows --> platform
+    macos --> platform
     nm --> engine & linux & oc
     oc --> engine & platform
     ra --> engine & windows

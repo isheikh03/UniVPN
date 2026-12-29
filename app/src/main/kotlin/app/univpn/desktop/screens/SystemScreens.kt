@@ -195,13 +195,13 @@ fun SettingsScreen(
             SwitchRow("Start UniVPN when I sign in", state.autostart, model::setAutostart, state.autostartUnavailable, enabled = state.autostartUnavailable == null)
             SwitchRow(
                 "Keep running when I close the window", s.background, { on -> model.change { it.copy(background = on) } },
-                if (showsTray) "UniVPN stays in the tray, and your VPN stays connected."
+                if (showsTray) "UniVPN stays in ${LocalHost.current.trayName}, and your VPN stays connected."
                 else "Your VPN stays connected. This desktop shows no tray icons, so start UniVPN again to open its window.",
             )
             SwitchRow("Show notifications", s.notifications, { on -> model.change { it.copy(notifications = on) } }, "When a VPN connects, drops or needs you, and UniVPN isn't in front.")
             SwitchRow("Ask before deleting a profile", s.confirmDelete, { on -> model.change { it.copy(confirmDelete = on) } })
             Rule()
-            SettingRow("Quit UniVPN", "Disconnects first. You can also press Ctrl+Q.") { UniButton("Quit", onQuit, kind = ButtonKind.SECONDARY) }
+            SettingRow("Quit UniVPN", "Disconnects first. You can also press ${LocalHost.current.quitKeys}.") { UniButton("Quit", onQuit, kind = ButtonKind.SECONDARY) }
         }
         Section("Appearance") {
             SettingRow("Theme") { Segmented(ThemeMode.entries, s.theme, { it.label }, { mode -> model.change { it.copy(theme = mode) } }) }

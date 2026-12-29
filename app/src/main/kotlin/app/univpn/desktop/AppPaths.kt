@@ -33,6 +33,9 @@ data class AppPaths(val data: Path) {
                 ?: Path.of(System.getProperty("user.home"), "AppData", "Local")
             return AppPaths(base.resolve("UniVPN"))
         }
+
+        /** `~/Library/Application Support/UniVPN` */
+        fun forMac(home: Path = Path.of(System.getProperty("user.home"))) = AppPaths(home.resolve("Library").resolve("Application Support").resolve("UniVPN"))
     }
 }
 

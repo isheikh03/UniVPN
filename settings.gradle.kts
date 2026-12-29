@@ -29,6 +29,7 @@ include(
     ":infrastructure:persistence",
     ":infrastructure:security",
     ":platforms:linux",
+    ":platforms:macos",
     ":platforms:windows",
     ":engines:networkmanager",
     ":engines:openconnect",

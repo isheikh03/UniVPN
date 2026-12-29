@@ -127,7 +127,26 @@ The installer puts UniVPN in Program Files, so only administrators can change it
 
 ## macOS
 
-Not implemented. UniVPN shows a message and exits. It needs its own adapters, an Apple Developer account and a native Network Extension.
+A first version. **Nothing of it has run on a Mac yet.** The names and values below come from Apple's published headers and source code.
+
+| Part | How |
+|---|---|
+| Calls to macOS | Java's Foreign Function API, without extra libraries. Apple's libraries are loaded by their full path |
+| Passwords and keys | The keychain "login", as one item each with the service `UniVPN`. Apple's newer keychain is only for programs signed with a paid account |
+| Data | `~/Library/Application Support/UniVPN` |
+| Network status | The dynamic store of SystemConfiguration, read every 3 seconds. macOS doesn't tell other programs whether the internet can really be reached, so UniVPN shows "Not known" |
+| VPNs in the system settings | Shown with their state. UniVPN doesn't change them |
+| Light or dark | The setting `AppleInterfaceStyle` |
+| Start at sign-in | `~/Library/LaunchAgents/app.univpn.UniVPN.plist`. Only when UniVPN is in a folder where it stays |
+| Menu bar, Dock, notifications | Java's own support. Quit in the menu and signing out both stop the VPN first. macOS waits for that |
+| Background | UniVPN tells macOS that it is working, because macOS slows down programs without a visible window |
+| Second start | macOS shows the running copy by itself. If the program file is started directly, it works as on Windows |
+| Trusted certificates | The Keychain, only those that are trusted for websites |
+| Shadowsocks | `sslocal` from Homebrew or MacPorts. A small shell process ends it when UniVPN ends, also after a crash |
+| Proxy setting | Not changed yet, because macOS allows that only to administrators. The local proxy works, and UniVPN says how to enter it |
+| Administrator rights | Never needed |
+
+`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` would build and test all of it on GitHub's Macs, but has not run yet.
 
 ## System proxy
 

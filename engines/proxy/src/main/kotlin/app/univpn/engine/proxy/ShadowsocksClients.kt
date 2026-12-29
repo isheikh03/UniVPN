@@ -41,14 +41,28 @@ class LinuxShadowsocks(
     /** The password is in a private file, which this system keeps in memory. */
     override fun start(program: Path, password: CharArray, files: RuntimeFiles, config: (String) -> String): Process {
         val file = files.write("shadowsocks.json", config(String(password)).toByteArray())
-        // The shell stops the client when UniVPN closes its input or disappears.
-        return quiet(ProcessBuilder("/bin/sh", "-c", "\"\$@\" & child=\$!; cat >/dev/null; kill \$child", "sh", "$program", "-c", "$file"))
+        return quiet(tied("$program", "-c", "$file"))
     }
 
-    override fun stop(process: Process) {
-        process.outputStream.close()
-        if (!process.waitFor(3, TimeUnit.SECONDS)) process.destroy()
+    override fun stop(process: Process) = release(process)
+}
+
+/** The client from Homebrew or MacPorts. [folders]: programs that are started from the Dock don't get the user's own search path. */
+class MacShadowsocks(
+    override val runtime: Path, override val folders: List<Path> = listOf("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin").map(Path::of),
+) : ShadowsocksClients {
+    override val names = listOf("sslocal")
+    override val missing = EngineAvailability.Missing(
+        "Shadowsocks isn't installed", "Install Homebrew from brew.sh, if you don't have it. Then open the app Terminal and enter: brew install shadowsocks-rust. Then come back here.",
+    )
+
+    /** Like Windows, this system has no folder that is kept in memory. */
+    override fun start(program: Path, password: CharArray, files: RuntimeFiles, config: (String) -> String): Process {
+        val file = files.write("shadowsocks.json", config(BY_NAME).toByteArray())
+        return quiet(tied("$program", "-c", "$file").apply { environment()[VARIABLE] = String(password) })
     }
+
+    override fun stop(process: Process) = release(process)
 }
 
 /** [programs] is where users put the client, as it has no installer. [adopt] makes Windows end it together with UniVPN. */
@@ -62,7 +76,7 @@ class WindowsShadowsocks(private val programs: Path, override val runtime: Path,
 
     /** This system has no folder that is kept in memory, so the password is given to the client's environment, and the file only names it. */
     override fun start(program: Path, password: CharArray, files: RuntimeFiles, config: (String) -> String): Process {
-        val file = files.write("shadowsocks.json", config("\${$VARIABLE}").toByteArray())
+        val file = files.write("shadowsocks.json", config(BY_NAME).toByteArray())
         val process = quiet(ProcessBuilder("$program", "-c", "$file").apply { environment()[VARIABLE] = String(password) })
         try {
             adopt(process)
@@ -79,9 +93,20 @@ class WindowsShadowsocks(private val programs: Path, override val runtime: Path,
     }
 
     private companion object {
-        const val VARIABLE = "UNIVPN_SHADOWSOCKS_PASSWORD"
         val DRIVE = Regex("[A-Za-z]:[\\\\/]")
     }
+}
+
+/** shadowsocks-rust takes the password from its environment when the settings name it like this. */
+private const val VARIABLE = "UNIVPN_SHADOWSOCKS_PASSWORD"
+private const val BY_NAME = "\${$VARIABLE}"
+
+/** The shell stops the client when UniVPN closes its input or disappears. */
+private fun tied(vararg command: String) = ProcessBuilder("/bin/sh", "-c", "\"\$@\" & child=\$!; cat >/dev/null; kill \$child", "sh", *command)
+
+private fun release(process: Process) {
+    process.outputStream.close()
+    if (!process.waitFor(3, TimeUnit.SECONDS)) process.destroy()
 }
 
 private fun quiet(program: ProcessBuilder): Process = program.redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()

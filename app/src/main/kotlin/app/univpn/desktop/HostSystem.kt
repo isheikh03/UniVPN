@@ -3,7 +3,10 @@ package app.univpn.desktop
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.univpn.application.EngineRegistry
 import app.univpn.application.ports.SecretVault
+import app.univpn.desktop.model.Destination
+import app.univpn.engine.Guard
 import app.univpn.engine.KillSwitch
+import app.univpn.engine.KillSwitchException
 import app.univpn.engine.networkmanager.OpenConnectEngine
 import app.univpn.engine.networkmanager.OpenVpnEngine
 import app.univpn.engine.networkmanager.PluginEngine
@@ -11,6 +14,7 @@ import app.univpn.engine.networkmanager.RouteGuard
 import app.univpn.engine.networkmanager.WireGuardEngine
 import app.univpn.engine.proxy.ProxyEngine
 import app.univpn.engine.proxy.LinuxShadowsocks
+import app.univpn.engine.proxy.MacShadowsocks
 import app.univpn.engine.proxy.ShadowsocksEngine
 import app.univpn.engine.proxy.SshEngine
 import app.univpn.engine.proxy.WindowsShadowsocks
@@ -35,6 +39,12 @@ import app.univpn.engine.windowsclients.OpenVpnForWindows
 import app.univpn.engine.windowsclients.OpenVpnService
 import app.univpn.engine.windowsclients.WireGuardForWindows
 import app.univpn.engine.windowsclients.WireGuardService
+import app.univpn.platform.macos.AppNap
+import app.univpn.platform.macos.MacAutostart
+import app.univpn.platform.macos.MacNetworkMonitor
+import app.univpn.platform.macos.MacPlatformProbe
+import app.univpn.platform.macos.MacProxy
+import app.univpn.platform.macos.MacThemeSource
 import app.univpn.platform.windows.Adapters
 import app.univpn.platform.windows.ChildProcesses
 import app.univpn.platform.windows.WindowsAutostart
@@ -44,9 +54,15 @@ import app.univpn.platform.windows.WindowsProxy
 import app.univpn.platform.windows.WindowsRemoteAccess
 import app.univpn.platform.windows.WindowsThemeSource
 import app.univpn.security.CredentialManagerVault
+import app.univpn.security.KeychainVault
 import app.univpn.security.SecretServiceVault
+import java.awt.Desktop
+import java.awt.desktop.AppReopenedListener
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -66,6 +82,13 @@ interface HostSystem {
     /** Where passwords are kept, in words that users of this system know, to use after "in" or "from". */
     val vaultName: String
 
+    /** Where the small icon is while UniVPN has no window, to use after "in". */
+    val trayName: String get() = "the tray"
+    val quitKeys: String get() = "Ctrl+Q"
+
+    /** Fits UniVPN into what the system itself does with programs: on macOS the menu "UniVPN", the Dock and saving energy. [open] shows the window, and a page if there is one. */
+    fun fitIn(open: (Destination?) -> Unit, quit: () -> Unit) = Unit
+
     /** For the About page: what works in this version. */
     val state: String
 
@@ -74,6 +97,7 @@ interface HostSystem {
         fun detect(name: String = System.getProperty("os.name")): HostSystem? = when {
             name.startsWith("Linux") -> LinuxHost
             name.startsWith("Windows") -> WindowsHost
+            name.startsWith("Mac") -> MacHost
             else -> null
         }
 
@@ -150,6 +174,47 @@ object WindowsHost : HostSystem {
         single<KillSwitch> { KillSwitchForWindows(HostSystem.launcher()?.let(Path::of)) }
         single<AutostartManager> { WindowsAutostart(HostSystem.launcher()?.let(Path::of)) }
     }
+}
+
+/** SSH and proxies need nothing from macOS, and Shadowsocks uses its official program. The VPN types follow. */
+object MacHost : HostSystem {
+    override val paths get() = AppPaths.forMac()
+    override val vaultName = "the macOS Keychain"
+    override val trayName = "the menu bar"
+    override val quitKeys = "\u2318Q"
+    override val state = "This is a first version for macOS that hasn't been tested on a Mac. It is made for SSH tunnels, SOCKS5, HTTP and HTTPS proxies and Shadowsocks. All other VPN types can be saved, but not connected yet."
+    override fun openRunning() = SecondStart.request(paths.data)
+
+    override fun fitIn(open: (Destination?) -> Unit, quit: () -> Unit) {
+        AppNap.prevent()
+        val desktop = Desktop.getDesktop()
+        // Also comes when the user signs out. macOS then waits until UniVPN has ended, so the VPN is always stopped properly.
+        desktop.setQuitHandler { _, _ -> quit() }
+        desktop.setAboutHandler { open(Destination.ABOUT) }
+        desktop.setPreferencesHandler { open(Destination.SETTINGS) }
+        desktop.addAppEventListener(AppReopenedListener { open(null) })
+    }
+
+    override fun module(paths: AppPaths): Module = module {
+        val data = paths.data
+        single<SecretVault> { KeychainVault() }
+        single<PlatformProbe> { MacPlatformProbe() }
+        single<SystemThemeSource> { MacThemeSource() }
+        single<NetworkMonitor> { MacNetworkMonitor() }
+        single<DesktopShell> { AwtShell(data, clickOpens = false) }
+        single<SystemProxy> { MacProxy }
+        single { EngineRegistry(listOf(SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()), ShadowsocksEngine(get(), MacShadowsocks(data)))) }
+        single<KillSwitch> { NoKillSwitch }
+        single<AutostartManager> { MacAutostart(HostSystem.launcher()?.let(Path::of)) }
+    }
+}
+
+/** No engine for macOS offers the kill switch yet, so it is never shown there. If something asks anyway, it must not seem to work. */
+internal object NoKillSwitch : KillSwitch {
+    override val blocking: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
+    override suspend fun enable(servers: List<String>, exclude: List<String>): Guard = throw KillSwitchException("The kill switch doesn't work on macOS yet. Turn it off in the profile to connect.")
+    override suspend fun disable() = Unit
+    override suspend fun find() = Unit
 }
 
 /** For programs that have no installer. It exists from the start, so that users find it when they are told to put something there. */

@@ -18,8 +18,9 @@ class ArchitectureTest {
         "core/platform-spi" to emptySet(),
         "core/application" to setOf(":core:domain", ":core:engine-spi", ":core:platform-spi"),
         "infrastructure/persistence" to setOf(":core:application"),
-        "infrastructure/security" to setOf(":core:application", ":platforms:windows"),
+        "infrastructure/security" to setOf(":core:application", ":platforms:macos", ":platforms:windows"),
         "platforms/linux" to setOf(":core:platform-spi"),
+        "platforms/macos" to setOf(":core:platform-spi"),
         "platforms/windows" to setOf(":core:platform-spi"),
         "engines/networkmanager" to setOf(":core:engine-spi", ":engines:openconnect", ":platforms:linux"),
         "engines/openconnect" to setOf(":core:engine-spi", ":core:platform-spi"),
@@ -52,7 +53,7 @@ class ArchitectureTest {
     fun `screens never reach the system directly`() = listOf("screens", "design").forEach {
         assertNoReference(
             "app/src/main/kotlin/app/univpn/desktop/$it",
-            "java.sql", "app.univpn.persistence", "app.univpn.security", "app.univpn.platform.linux", "app.univpn.platform.windows", "org.freedesktop", "ProcessBuilder", "Runtime.getRuntime", "java.nio.file.Files",
+            "java.sql", "app.univpn.persistence", "app.univpn.security", "app.univpn.platform.linux", "app.univpn.platform.macos", "app.univpn.platform.windows", "org.freedesktop", "ProcessBuilder", "Runtime.getRuntime", "java.nio.file.Files",
         )
     }
 }

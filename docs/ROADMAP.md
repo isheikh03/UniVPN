@@ -9,7 +9,7 @@
 | 5 | SSH tunnels, SOCKS5, HTTP and HTTPS proxies, Shadowsocks | Done |
 | 6 | Tray, notifications, background operation | Done |
 | 7 | IKEv2/IPsec, company VPNs, kill switch, split tunneling, DNS, IPv6 | Done, see the note |
-| 8 | Windows and macOS | Windows in progress, see below. macOS not started |
+| 8 | Windows and macOS | In progress, see below |
 | 9 | Security review, signing, AppImage and RPM, release testing | Done for Linux, see below |
 
 Phase 7 leaves out two things: split tunneling by app, which needs a helper with administrator rights, and PPTP, which is insecure. Fortinet was tested against a simulated gateway and one real FortiGate.
@@ -25,6 +25,15 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 | 5 | Kill switch, with the network filters of Windows | Written, not tested at all. It needs a computer to test on that may lose its connection |
 | 6 | IPsec with a group name | Open. No maintained client for Windows is known |
 
+## macOS, step by step
+
+| Step | Content | Status |
+|---|---|---|
+| 1 | The app itself, Keychain, network status, menu bar, start at sign-in, SSH tunnels, proxies, Shadowsocks, `UniVPN.app` for both kinds of Mac | Written, not tested at all. It has never run on a Mac |
+| 2 | The proxy setting of macOS | Open. Needs an administrator's permission |
+| 3 | OpenVPN, WireGuard and the company VPNs | Open. Needs a decision, see below |
+| 4 | Kill switch | Open. Depends on step 3 |
+
 ## Before a public release
 
 These need a decision, an account or another person:
@@ -34,11 +43,12 @@ These need a decision, an account or another person:
 - **An independent security audit.** The review so far was done by the author of the code.
 - **Real servers.** At least one real Cisco ASA and Windows VPN server, and a FortiGate with one-time codes.
 - **Windows.** An installer without a paid code-signing certificate makes Windows show a warning.
-- **macOS.** A paid Apple Developer account, for signing and for the Network Extension.
+- **macOS.** A Mac to test on, and a paid Apple Developer account. Without the account, macOS warns before the first start, and asks again for each saved password after every update.
 - **Accessibility** with a screen reader has not been tested.
 
 ## Open decisions
 
+- **How VPNs connect on macOS.** Either with a Network Extension, which is Apple's own way, needs the paid account and a part written in Swift, or with the official programs and a helper that has administrator rights, as on Windows.
 - **Order of phases.** The specification puts SSH and proxies before OpenVPN and WireGuard. They were swapped, because OpenVPN and WireGuard are the main use and share the NetworkManager work.
 - **License of UniVPN.** Closed source is assumed. This affects which programs can be bundled.
 - **OpenConnect in the Windows installer.** See [its licences](VPN_ENGINE_INTEGRATION.md#openconnect-for-windows). The published installer doesn't contain it.
