@@ -1,6 +1,7 @@
-package app.univpn.engine.networkmanager
+package app.univpn.engine.openconnect
 
 import app.univpn.domain.ServerAddress
+import app.univpn.platform.OwnerOnly
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -8,7 +9,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
-import java.nio.file.attribute.PosixFilePermissions
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.cert.CertificateException
@@ -20,7 +20,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 
 /** Reads the certificate a server presents. It trusts nothing: it always breaks off the handshake, before anything is sent. */
-internal object ServerCertificate {
+object ServerCertificate {
     private const val TIMEOUT_MILLIS = 5_000
 
     /** [address] is where the server is, when its name must not be looked up. */
@@ -61,7 +61,7 @@ internal object ServerCertificate {
 }
 
 /** Recognizes Fortinet's gateways, which people easily mistake for other kinds of VPN servers. */
-internal object FortiGate {
+object FortiGate {
     private val MAKER = Regex("(^|,)O=Fortinet(,|$)", RegexOption.IGNORE_CASE)
 
     fun answers(server: ServerAddress, tls: TlsCheck = TlsCheck()): Boolean {
@@ -75,7 +75,7 @@ internal object FortiGate {
 }
 
 /** The servers whose certificate the user has confirmed, as lines like `vpn.example.com:443 pin-sha256:...`. */
-internal class TrustedServers(val file: Path) {
+class TrustedServers(val file: Path) {
     fun find(server: ServerAddress): String? = lines().firstOrNull { it.substringBefore(' ') == "$server" }?.substringAfter(' ')?.trim()
     fun remember(server: ServerAddress, pin: String) = write(others(server) + "$server $pin")
     fun forget(server: ServerAddress) = write(others(server))
@@ -84,8 +84,7 @@ internal class TrustedServers(val file: Path) {
     private fun lines(): List<String> = if (Files.exists(file)) Files.readAllLines(file).filter { it.isNotBlank() } else emptyList()
 
     private fun write(lines: List<String>) {
-        val mode = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
-        val fresh = Files.createTempFile(file.toAbsolutePath().parent, "trusted", null, mode)
+        val fresh = Files.createTempFile(file.toAbsolutePath().parent, "trusted", null, *OwnerOnly.newFile)
         try {
             Files.write(fresh, lines)
             Files.move(fresh, file, ATOMIC_MOVE, REPLACE_EXISTING)

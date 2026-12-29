@@ -18,6 +18,7 @@ import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 import app.univpn.engine.Guard
+import app.univpn.engine.openconnect.TlsCheck
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path

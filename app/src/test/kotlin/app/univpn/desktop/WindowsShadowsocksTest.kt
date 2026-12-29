@@ -14,6 +14,7 @@ import app.univpn.engine.EngineAvailability
 import app.univpn.engine.EngineEvent
 import app.univpn.engine.proxy.ShadowsocksEngine
 import app.univpn.engine.proxy.WindowsShadowsocks
+import app.univpn.platform.SystemProxy
 import app.univpn.platform.windows.ChildProcesses
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.flow.first
@@ -75,7 +76,7 @@ class WindowsShadowsocksTest {
         assertTrue(Files.walk(dir).use { files -> files.noneMatch { it.fileName.toString() == "shadowsocks.json" } }, "No settings may stay behind")
     }
 
-    private val engine by lazy { ShadowsocksEngine(ManualProxy, WindowsShadowsocks(programs, dir, "") { clients += it; ChildProcesses.adopt(it) }) }
+    private val engine by lazy { ShadowsocksEngine(NoProxySetting, WindowsShadowsocks(programs, dir, "") { clients += it; ChildProcesses.adopt(it) }) }
     private val profile get() = VpnProfile(
         ProfileId.new(), "Home", VpnProtocol.SHADOWSOCKS, ServerAddress("127.0.0.1", serverPort), null, null, false, false,
         mapOf(FieldKeys.LOCAL_PORT to "$localPort", FieldKeys.SHADOWSOCKS_CIPHER to "chacha20-ietf-poly1305", FieldKeys.SHADOWSOCKS_TEST to "127.0.0.1:${site.address.port}"),
@@ -110,4 +111,11 @@ class WindowsShadowsocksTest {
         assertFalse(events.any { it is EngineEvent.Connected })
         assertEquals(EndReason.UNREACHABLE, assertIs<EngineEvent.Ended>(events.last()).reason)
     }
+}
+
+/** Tests never touch the setting of the computer they run on. */
+private object NoProxySetting : SystemProxy {
+    override val unavailableReason = "Not in tests."
+    override suspend fun use(port: Int): AutoCloseable = throw UnsupportedOperationException(unavailableReason)
+    override suspend fun recover() = Unit
 }

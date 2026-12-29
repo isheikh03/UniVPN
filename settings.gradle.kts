@@ -31,6 +31,7 @@ include(
     ":platforms:linux",
     ":platforms:windows",
     ":engines:networkmanager",
+    ":engines:openconnect",
     ":engines:proxy",
     ":engines:remoteaccess",
     ":engines:windowsclients",

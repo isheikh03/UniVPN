@@ -14,7 +14,8 @@
 | An impostor SSH server | The fingerprint must be accepted once. A changed or withdrawn key is refused | `TunnelEngineTest`, `LiveProxyTest` |
 | An impostor HTTPS proxy | The certificate and name are always checked | `LiveProxyTest` |
 | Websites abusing the local proxy | It accepts only proxy requests, and listens only on `127.0.0.1` | `LocalProxyTest` |
-| The system proxy setting left behind | Restored by a separate process | `GnomeProxyTest` |
+| The system proxy setting left behind | Restored by a separate process | `GnomeProxyTest`, `WindowsProxyTest` |
+| A VPN server sending commands instead of addresses (AnyConnect and Fortinet on Windows) | OpenConnect's usual script puts the server's texts into command lines with administrator rights. UniVPN doesn't use it. It accepts only addresses and names, and hands them to functions of Windows | `OpenConnectForWindowsTest` |
 | Other programs asking for secrets | The secret agent answers only NetworkManager, for one connection | `OpenVpnEngineTest` |
 | Tunnel left behind after a crash | The connection is bound to UniVPN's process | `LiveOpenVpnTest`, `LiveWireGuardTest` |
 | A WireGuard tunnel shown as connected without a server | Connected only after the kernel accepted the server's handshake | `WireGuardEngineTest`, `LiveWireGuardTest` |
@@ -35,6 +36,8 @@ UniVPN runs without administrator rights and contacts no server. It reads the ne
 - **OpenVPN keys as files:** OpenVPN reads keys only from files. UniVPN writes them to the user's runtime folder (`$XDG_RUNTIME_DIR`, held in memory, mode `0600`) and deletes them when the tunnel is up or the attempt ends. Under memory pressure the system could move them to swap.
 - **OpenVPN on Windows:** the settings with the keys go straight into OpenVPN's input and never into a file. Its control line listens only on this computer and has a password for one session. UniVPN checks that OpenVPN itself is listening there before it says anything.
 - **WireGuard on Windows:** WireGuard reads its settings from a file. UniVPN encrypts it with Windows' own encryption, in your private folder, and deletes it when the tunnel runs. After you allow it once, your account can start and stop this one tunnel without being asked, but not change its service. Programs that run as you could then start a tunnel too. If an administrator has turned on WireGuard's `DangerousScriptExecution`, they could also run commands with full rights, so leave that off.
+- **AnyConnect and Fortinet on Windows:** a second copy of UniVPN runs with administrator rights while the VPN is connected. It gets the session of the VPN, never the password, and only from the UniVPN that started it. It uses only files from the folder of the installation. As with every program that asks for these rights, another program that already runs as you could try to misuse the question, so select Yes only when you are connecting yourself.
+- **Name lookups with AnyConnect and Fortinet on Windows:** Windows prefers the VPN's DNS servers, but can also ask those of your own network. UniVPN doesn't block that yet.
 - **Shadowsocks on Windows:** the password is in the environment of the client program, which only you and administrators can read.
 - **The kill switch is off by default.** Without it, traffic uses the normal connection while a dropped tunnel comes back.
 - **What the kill switch allows:** the VPN server, networks the user excluded, and the local network, so printers keep working. On a public Wi-Fi other devices there stay reachable. The server's name is looked up outside the VPN before connecting.

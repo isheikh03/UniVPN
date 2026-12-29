@@ -95,9 +95,12 @@ In progress. `HostSystem.kt` chooses the parts for each system, and nothing else
 | Trusted certificates | The stores of Windows |
 | Engines | See [the engines](VPN_ENGINE_INTEGRATION.md#windows) |
 | Helper programs | They are put into a job, so Windows ends them when UniVPN ends, also after a crash |
-| Administrator rights | Asked for once, to set up WireGuard. UniVPN starts itself with these rights, adds one service and ends |
+| Administrator rights | Asked for once, to set up WireGuard: UniVPN starts itself with these rights, adds one service and ends. For AnyConnect and Fortinet asked for at each connection: a second copy of UniVPN runs OpenConnect and ends with it |
+| Proxy setting | `InternetSetOption` of WinINet, which Windows' own settings page uses too. The previous values are written down first. A second copy of UniVPN waits until the first one ends, also in a crash, and puts them back. After a power failure, a `RunOnce` entry does it at the next sign-in. A change that the user made meanwhile stays |
 
-Not there yet: IPsec with a group, AnyConnect, Fortinet, the kill switch and the proxy setting of Windows. Add VPN marks the types that can't connect.
+Not there yet: IPsec with a group and the kill switch. Add VPN marks the types that can't connect.
+
+The proxy setting, AnyConnect and Fortinet are written, but **nothing of them has run on Windows yet**.
 
 The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows.
 

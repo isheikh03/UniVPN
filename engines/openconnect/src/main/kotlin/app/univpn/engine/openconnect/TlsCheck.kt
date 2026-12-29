@@ -1,4 +1,4 @@
-package app.univpn.engine.networkmanager
+package app.univpn.engine.openconnect
 
 import app.univpn.domain.ServerAddress
 import app.univpn.platform.SystemCertificates
@@ -16,7 +16,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 
 /** Finds out why a TLS server could not be used, for plugins that only say "failed". Sends no credentials. */
-internal class TlsCheck(private val systemAuthorities: Path? = SystemCertificates.file(), private val timeoutMillis: Int = 5_000) {
+class TlsCheck(private val systemAuthorities: Path? = SystemCertificates.file(), private val timeoutMillis: Int = 5_000) {
     enum class Result { UNREACHABLE, NOT_TRUSTED, FINE }
 
     private companion object { const val LONGEST_ANSWER = 4_096 }

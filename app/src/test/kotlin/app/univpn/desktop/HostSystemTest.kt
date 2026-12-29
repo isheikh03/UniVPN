@@ -32,7 +32,6 @@ class HostSystemTest {
 
     @Test
     fun `what Windows can't do yet never seems to work`() = runTest {
-        assertTrue("yet" in ManualProxy.unavailableReason)
         assertFailsWith<KillSwitchException> { NoKillSwitch.enable(listOf("vpn.example.com"), emptyList()) }
         assertFalse(NoKillSwitch.blocking.value)
     }

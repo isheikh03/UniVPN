@@ -118,6 +118,6 @@ object Adapters {
         else -> DeviceKind.OTHER
     }
 
-    private val TUNNELS = listOf("wireguard", "wintun", "tap-windows", "openvpn", "anyconnect", "fortinet", "tailscale", "vpn")
+    private val TUNNELS = listOf("wireguard", "wintun", "openconnect", "tap-windows", "openvpn", "anyconnect", "fortinet", "tailscale", "vpn")
     private val VIRTUAL = listOf("hyper-v", "virtualbox", "vmware", "virtual switch", "wi-fi direct")
 }

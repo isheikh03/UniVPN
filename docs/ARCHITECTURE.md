@@ -10,8 +10,9 @@ graph TD
     linux[":platforms:linux<br/>NetworkManager, theme, autostart"]
     windows[":platforms:windows<br/>Credential Manager, network, theme, autostart"]
     nm[":engines:networkmanager<br/>all VPN types, kill switch"]
+    oc[":engines:openconnect<br/>sign-in for AnyConnect and Fortinet"]
     ra[":engines:remoteaccess<br/>IKEv2, L2TP, SSTP on Windows"]
-    wc[":engines:windowsclients<br/>OpenVPN, WireGuard on Windows"]
+    wc[":engines:windowsclients<br/>OpenVPN, WireGuard, AnyConnect, Fortinet on Windows"]
     px[":engines:proxy<br/>SSH, proxies, Shadowsocks"]
     application[":core:application<br/>use cases, ports, importers"]
     engine[":core:engine-spi"]
@@ -23,9 +24,10 @@ graph TD
     security --> application & windows
     linux --> platform
     windows --> platform
-    nm --> engine & linux
+    nm --> engine & linux & oc
+    oc --> engine & platform
     ra --> engine & windows
-    wc --> engine & windows
+    wc --> engine & windows & oc
     px --> engine & platform
     application --> domain & engine & platform
     engine --> domain

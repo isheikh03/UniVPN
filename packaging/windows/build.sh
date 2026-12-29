@@ -31,6 +31,11 @@ unzip -qo "$skiko" skiko-windows-x64.dll skiko-windows-x64.dll.sha256 icudtl.dat
 "$linux_java/bin/jlink" --module-path "$tools/jmods/jdk-$java-jmods" --output "$work/runtime" --strip-java-debug-attributes --no-header-files --no-man-pages --strip-native-commands \
   --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.security.auth,jdk.unsupported
 cp "$here/univpn.ico" "$here/univpn.wxs" "$here/package.sh" "$root/packaging/THIRD-PARTY.txt" "$work/"
+# OpenConnect has licences of its own, so it only gets in when somebody decided that. See packaging/windows/openconnect/build.sh.
+if [ "${UNIVPN_OPENCONNECT:-0}" = 1 ]; then
+  [ -s "$root/build/windows-openconnect/openconnect.exe" ] || "$here/openconnect/build.sh"
+  cp -r "$root/build/windows-openconnect" "$work/openconnect"
+fi
 chmod -R a+rX "$work"
 
 image=$(docker build -q "$here")

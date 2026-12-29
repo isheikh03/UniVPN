@@ -21,7 +21,9 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 | 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. SSH tunnels and the installer from GitHub passed on a real Windows. Proxies had no real server there yet |
 | 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | L2TP and SSTP passed every test on a real Windows. IKEv2 connects and reconnects there too. Its message for a wrong password is fixed, but not proven yet |
 | 3 | OpenVPN, WireGuard and Shadowsocks with their official programs | WireGuard and Shadowsocks passed on a real Windows, except for the question for administrator rights, which the test computer never asks. OpenVPN connects there, but two problems at the start of a connection are fixed and not proven yet |
-| 4 | Kill switch, AnyConnect and Fortinet, which need a current OpenConnect for Windows, the proxy setting of Windows | Planned |
+| 4 | The proxy setting of Windows. AnyConnect and Fortinet with an OpenConnect that UniVPN compiles itself | Written, not tested at all |
+| 5 | Kill switch | Planned. It blocks the network with the firewall of Windows, so it needs a computer to test on that may lose its connection |
+| 6 | IPsec with a group name | Open. No maintained client for Windows is known |
 
 ## Before a public release
 
@@ -39,3 +41,4 @@ These need a decision, an account or another person:
 
 - **Order of phases.** The specification puts SSH and proxies before OpenVPN and WireGuard. They were swapped, because OpenVPN and WireGuard are the main use and share the NetworkManager work.
 - **License of UniVPN.** Closed source is assumed. This affects which programs can be bundled.
+- **OpenConnect in the Windows installer.** See [its licences](VPN_ENGINE_INTEGRATION.md#openconnect-for-windows). The published installer doesn't contain it.

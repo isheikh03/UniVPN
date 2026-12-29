@@ -16,7 +16,7 @@
 | `UNIVPN_LIVE_TESTS=1 ./gradlew :app:test --tests '*Live*'` | Connects this computer to a temporary VPN server in Docker. See below |
 | `scripts/vpn-lab/lab.sh up`, then `test`, `test-sstp` and `down` | Tests all VPN types in a closed network. See below |
 | `packaging/linux/build.sh` | Builds the `.deb`, `.rpm` and AppImage into `build/packages`. Needs Docker |
-| `packaging/windows/build.sh` | Builds the Windows installer on Linux, into the same folder. Run it after the Linux one, so that `SHA256SUMS` lists both. Needs Docker, and downloads the Java for Windows the first time |
+| `packaging/windows/build.sh` | Builds the Windows installer on Linux, into the same folder. Run it after the Linux one, so that `SHA256SUMS` lists both. Needs Docker, and downloads the Java for Windows the first time. With `UNIVPN_OPENCONNECT=1` it includes OpenConnect, see [its licences](VPN_ENGINE_INTEGRATION.md#openconnect-for-windows) before publishing that |
 | `packaging/linux/test.sh [folder]` | Installs, starts, upgrades and removes them on eight distributions, in containers. The folder holds older packages to upgrade from |
 | `scripts/libraries.py check` | Looks up known vulnerabilities of all shipped libraries at osv.dev. Sends only their names and versions |
 | `scripts/libraries.py notices` | Updates `packaging/THIRD-PARTY.txt`, the licenses of these libraries |

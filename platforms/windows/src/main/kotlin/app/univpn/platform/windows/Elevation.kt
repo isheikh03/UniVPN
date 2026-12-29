@@ -10,7 +10,10 @@ import java.nio.file.Path
 /** Single steps that need an administrator. Windows asks the user each time. */
 object Elevation {
     /** The program's result, or null when the user said no. Waits until it has ended. */
-    fun run(program: Path, arguments: List<String>): Int? = Arena.ofConfined().use { arena ->
+    fun run(program: Path, arguments: List<String>): Int? = start(program, arguments)?.use { it.result(PATIENCE) ?: throw WindowsException("Waiting for a program", TIMEOUT) }
+
+    /** Null when the user said no. Waits only for their answer. */
+    fun start(program: Path, arguments: List<String>): Elevated? = Arena.ofConfined().use { arena ->
         val request = arena.allocate(SIZE, 8)
         request.set(INT, 0, SIZE.toInt())
         request.set(INT, 4, KEEP_PROCESS or WAIT_FOR_START)
@@ -20,16 +23,24 @@ object Elevation {
         text(32, arguments.joinToString(" ", transform = ::quoted))
         val answer = EXECUTE(request)
         if (answer.value == 0) return if (answer.lastError == CANCELLED) null else throw WindowsException("Asking for administrator rights", answer.lastError)
-        val process = request.pointer(104)
-        try {
-            if (WAIT(process, PATIENCE).value != 0) throw WindowsException("Waiting for a program", TIMEOUT)
+        Elevated(request.pointer(104))
+    }
+
+    /** A program that runs with administrator rights. Closing this doesn't end it, which UniVPN couldn't do anyway. */
+    class Elevated internal constructor(private val process: MemorySegment) : AutoCloseable {
+        val pid: Long = PID(process).value.toUInt().toLong()
+        val isAlive: Boolean get() = WAIT(process, 0).value != 0
+
+        /** Null when it still runs after this time. */
+        fun result(millis: Int): Int? = Arena.ofConfined().use { arena ->
+            if (WAIT(process, millis).value != 0) return null
             val code = arena.allocate(INT)
             val read = EXIT_CODE(process, code)
             if (read.value == 0) throw WindowsException("Reading a program's result", read.lastError)
             code.int(0)
-        } finally {
-            CLOSE(process)
         }
+
+        override fun close() { CLOSE(process) }
     }
 
     /** For Windows' rules of splitting a command line. */
@@ -45,6 +56,7 @@ object Elevation {
     private const val PATIENCE = 60_000
     private val EXECUTE = WinFunction("shell32", "ShellExecuteExW", INT, POINTER)
     private val WAIT = WinFunction("kernel32", "WaitForSingleObject", INT, POINTER, INT)
+    private val PID = WinFunction("kernel32", "GetProcessId", INT, POINTER)
     private val EXIT_CODE = WinFunction("kernel32", "GetExitCodeProcess", INT, POINTER, POINTER)
     private val CLOSE = WinFunction("kernel32", "CloseHandle", INT, POINTER)
 }

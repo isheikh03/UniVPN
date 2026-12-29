@@ -21,9 +21,10 @@ class ArchitectureTest {
         "infrastructure/security" to setOf(":core:application", ":platforms:windows"),
         "platforms/linux" to setOf(":core:platform-spi"),
         "platforms/windows" to setOf(":core:platform-spi"),
-        "engines/networkmanager" to setOf(":core:engine-spi", ":platforms:linux"),
+        "engines/networkmanager" to setOf(":core:engine-spi", ":engines:openconnect", ":platforms:linux"),
+        "engines/openconnect" to setOf(":core:engine-spi", ":core:platform-spi"),
         "engines/remoteaccess" to setOf(":core:engine-spi", ":platforms:windows"),
-        "engines/windowsclients" to setOf(":core:engine-spi", ":platforms:windows"),
+        "engines/windowsclients" to setOf(":core:engine-spi", ":engines:openconnect", ":platforms:windows"),
         "engines/proxy" to setOf(":core:engine-spi", ":core:platform-spi"),
     )
 

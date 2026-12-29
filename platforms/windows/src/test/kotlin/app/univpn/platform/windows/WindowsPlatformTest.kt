@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
-private class MemoryRegistry(val values: MutableMap<String, Any> = mutableMapOf()) : UserRegistry {
+internal class MemoryRegistry(val values: MutableMap<String, Any> = mutableMapOf()) : UserRegistry {
     override fun text(key: String, name: String) = values["$key|$name"] as? String
     override fun number(key: String, name: String) = values["$key|$name"] as? Int
     override fun bytes(key: String, name: String) = values["$key|$name"] as? ByteArray

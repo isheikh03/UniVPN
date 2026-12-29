@@ -35,6 +35,47 @@ object ChildProcesses {
         }
     }
 
+    /** The process that started this one, or null. Unlike Java's own way, it also works for programs with more rights. */
+    fun parent(pid: Long): Long? {
+        val list = SNAPSHOT(PROCESSES, 0).pointer
+        if (list.address() == -1L) return null
+        try {
+            Arena.ofConfined().use { arena ->
+                val entry = arena.allocate(ENTRY_SIZE, 8)
+                entry.set(INT, 0, ENTRY_SIZE.toInt())
+                var more = FIRST(list, entry).value
+                while (more != 0) {
+                    if (entry.int(8).toUInt().toLong() == pid) return entry.int(32).toUInt().toLong()
+                    more = NEXT(list, entry).value
+                }
+            }
+        } finally {
+            CLOSE(list)
+        }
+        return null
+    }
+
+    /**
+     * Presses Ctrl+C for a program that has no window, so that it can end properly. UniVPN joins the program's invisible
+     * console for that and gets the signal too, which it ignores from then on. So only a UniVPN that ends soon may do this.
+     */
+    fun interrupt(process: Process): Boolean {
+        LEAVE_CONSOLE()
+        if (JOIN_CONSOLE(process.pid().toInt()).value == 0) return false
+        IGNORE_SIGNALS(MemorySegment.NULL, 1)
+        return SIGNAL(CTRL_C, 0).value != 0
+    }
+
+    private const val PROCESSES = 0x2
+    private const val ENTRY_SIZE = 568L
+    private const val CTRL_C = 0
+    private val SNAPSHOT = WinFunction("kernel32", "CreateToolhelp32Snapshot", POINTER, INT, INT)
+    private val FIRST = WinFunction("kernel32", "Process32FirstW", INT, POINTER, POINTER)
+    private val NEXT = WinFunction("kernel32", "Process32NextW", INT, POINTER, POINTER)
+    private val JOIN_CONSOLE = WinFunction("kernel32", "AttachConsole", INT, INT)
+    private val LEAVE_CONSOLE = WinFunction("kernel32", "FreeConsole", INT)
+    private val IGNORE_SIGNALS = WinFunction("kernel32", "SetConsoleCtrlHandler", INT, POINTER, INT)
+    private val SIGNAL = WinFunction("kernel32", "GenerateConsoleCtrlEvent", INT, INT, INT)
     private const val LIMITS_SIZE = 144L
     private const val LIMIT_FLAGS = 16L
     private const val END_WITH_JOB = 0x2000

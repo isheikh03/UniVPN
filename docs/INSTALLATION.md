@@ -42,9 +42,10 @@ UniVPN tells you when a program is missing. Get each one only from its own websi
 | OpenVPN | "OpenVPN Community" from [openvpn.net/community](https://openvpn.net/community/). An account without administrator rights must be in the group "OpenVPN Administrators" |
 | WireGuard | WireGuard for Windows from [wireguard.com/install](https://www.wireguard.com/install/). At the first connection, Windows asks once for an administrator's permission |
 | Shadowsocks | The file ending in `x86_64-pc-windows-msvc.zip` from [shadowsocks-rust](https://github.com/shadowsocks/shadowsocks-rust/releases). Copy `sslocal.exe` from it into `%LOCALAPPDATA%\UniVPN\programs` |
+| Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. `UniVPN-0.13.3.msi` doesn't. Windows asks for an administrator's permission each time you connect |
 | IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
 
-IPsec with a group name, AnyConnect and Fortinet can be saved, but not connected yet.
+IPsec with a group name can be saved, but not connected yet.
 
 This installer was built on Linux. Installing, starting and removing it were tested with Wine, not yet on a real Windows.
 

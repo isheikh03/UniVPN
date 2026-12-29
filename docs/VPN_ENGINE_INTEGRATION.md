@@ -143,12 +143,26 @@ UniVPN runs one connection at a time, whether VPN, SSH or proxy. A proxy or SSH 
 | WireGuard | The tunnel service of the official WireGuard for Windows | WireGuard for Windows |
 | Shadowsocks | Separate program | `sslocal.exe` |
 | SSH, proxies | Built in | Nothing |
-| IPsec with a group, AnyConnect, Fortinet | None yet | |
+| AnyConnect, Fortinet | OpenConnect, in a second copy of UniVPN with administrator rights | OpenConnect in the installer |
+| IPsec with a group | None yet | |
 
 - **OpenVPN:** `Connected` needs OpenVPN's own message and an adapter in Windows with the VPN's address. The service never closes OpenVPN's input, so the settings end with Ctrl+Z, which Windows programs take as the end of a text.
 - **WireGuard:** `Connected` needs an answer from the server. The driver counts handshakes as received data of the adapter, which every account can read. A server for all traffic (`0.0.0.0/0`) makes WireGuard for Windows block everything else, also the local network. UniVPN says so, and writes two halves instead when the profile has exceptions.
-- **AnyConnect and Fortinet:** the newest official OpenConnect for Windows is from June 2024. UniVPN doesn't use it, as a program that is years behind shouldn't handle company sign-ins.
+- **AnyConnect and Fortinet:** the sign-in is the same as on Linux and runs as the normal user. `OpenConnectHelper` then runs the tunnel with administrator rights. OpenConnect's script, `network.js`, only writes down what the server offers. `OpenConnectRequest.plan` checks it, and `AdapterSetup` gives the VPN's own adapter its addresses, routes and DNS servers. The way to the server is left out of the routes instead of being added to another adapter, so everything goes away with the VPN's adapter, also after a crash. Not tested on Windows yet.
 - **Tested so far:** see the [roadmap](ROADMAP.md#windows-step-by-step).
+
+### OpenConnect for Windows
+
+The newest official one is from June 2024, and a program that is years behind shouldn't handle company sign-ins. `packaging/windows/openconnect/build.sh` compiles the current version, 9.21, from its signed source. `UNIVPN_OPENCONNECT=1 packaging/windows/build.sh` puts it into the installer, in a folder of its own.
+
+| Part | Licence | What it asks for |
+|---|---|---|
+| OpenConnect | LGPL 2.1 | The licence text and the source code of exactly this version |
+| GnuTLS, Nettle, GMP, libtasn1 | LGPL, some also GPL | The same. The files must stay replaceable |
+| GCC runtime, libxml2, zlib, winpthreads, win-iconv | Permissive, or with an exception for programs like this | The licence text |
+| Wintun | Its makers' licence for the finished file | Unchanged, and only together with a program that uses it through its official interface |
+
+It runs as a separate, unchanged program, and all licence texts are in `openconnect/licences`. Whoever publishes such an installer must also offer the source code, for example as files next to the installer. This is the reading of the author of the code, not legal advice.
 
 ## Rules for adapters
 
