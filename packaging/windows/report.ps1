@@ -14,5 +14,5 @@ Get-ChildItem $root -Recurse -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue 
 Note 'notice' 'Tests' "$($count.tests) tests, $($count.failed) failed, $($count.skipped) skipped"
 $installer = "$root\build\windows-test\result.txt"
 if (Test-Path $installer) { Note 'notice' 'Installer' (Get-Content $installer -Raw) }
-$ssh = "$env:RUNNER_TEMP\ssh\log"
+$ssh = "$env:ProgramData\ssh\logs\sshd.log"
 if ((Test-Path $ssh) -and $count.failed) { Note 'notice' 'SSH server' ((Get-Content $ssh -Tail 30) -join "`n") }
