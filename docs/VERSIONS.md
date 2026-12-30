@@ -17,7 +17,24 @@ Your profiles and saved passwords stay, because all versions so far store them t
 
 Going back from 0.15.3 was tested with 0.13.3, a version before these, on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
 
-## 0.15.3 (newest)
+## 0.15.4 (newest)
+
+2026-12-30. On Windows, Fortinet and AnyConnect send only the company's networks through the VPN when the server wants that, so that websites open as on Linux. For these types and the kill switch, Windows asks for an administrator only once.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.15.4_amd64.deb](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/univpn_0.15.4_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.4-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/univpn-0.15.4-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.15.4-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/UniVPN-0.15.4-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.15.4-setup.exe](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/UniVPN-0.15.4-setup.exe) | 73 MB |
+| Windows | [UniVPN-0.15.4.msi](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/UniVPN-0.15.4.msi) | 73 MB |
+| Mac with Apple's processor | [UniVPN-0.15.4-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/UniVPN-0.15.4-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.15.4-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/UniVPN-0.15.4-mac-x64.zip) | 55 MB |
+| Source of OpenConnect | [UniVPN-0.15.4-openconnect-source.zip](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/UniVPN-0.15.4-openconnect-source.zip) | 80 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/3f95177c3425985fd011556675fd7c7ddd16a85d/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/7a116154b80f98d13df246273e28e82a69cc6225)
+
+## 0.15.3
 
 2026-12-30. OpenVPN on Windows no longer gives up on ordinary accounts while it is still starting. If OpenVPN stops, its own reason is shown.
 
