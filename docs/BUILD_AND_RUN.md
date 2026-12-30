@@ -68,6 +68,7 @@ This does not separate the keyring. Passwords you save still go to your own keyr
 4. Run `UNIVPN_SIGNING_KEY=<your GPG key> packaging/linux/build.sh`. It writes `SHA256SUMS` and signs it as `SHA256SUMS.asc`. The Windows build changes `SHA256SUMS`, so sign it again after that: `gpg --armor --detach-sign build/packages/SHA256SUMS`.
 5. Run `packaging/linux/test.sh` with a folder of the last release's packages.
 6. Publish the packages with both files, and your public key in a second place. The download links in the README point to the branch `downloads`, which holds only the packages. GitHub refuses files over 100 MB there; a GitHub release has more room and keeps the repository small.
+7. After the branch `downloads` is pushed, put what `packaging/version-links.py` prints at the top of [VERSIONS.md](VERSIONS.md), with what is new and a link to the source code. Its links contain the commit, so never rewrite that branch.
 
 The same source gives identical packages, if built on the same day or with the same `SOURCE_DATE_EPOCH`.
 

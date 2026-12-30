@@ -1,0 +1,122 @@
+# All versions
+
+Every version of UniVPN that was published, with its files. **Take the newest one** unless you have a reason not to: older versions have faults that were corrected later, and get no updates. The [installation guide](INSTALLATION.md) says how to install each file, and the [README](../README.md#download) what works on which system.
+
+Each version has its own checksums. Compare them before you install a file.
+
+## Going back to an older version
+
+Your profiles and saved passwords stay, because all versions so far store them the same way. Make a copy anyway: **VPN Profiles > Export** in 0.15.0 or newer.
+
+| System | How |
+|---|---|
+| Debian, Ubuntu | `sudo apt install --allow-downgrades ./<file>.deb` |
+| Fedora, Red Hat family | `sudo dnf install ./<file>.rpm` |
+| Windows | Remove UniVPN in **Settings > Apps** first, as the installer doesn't replace a newer version. Then install the older one |
+| AppImage, macOS | Close UniVPN and use the older file instead |
+
+Going back from 0.15.3 to 0.13.3 was tested on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
+
+## 0.15.3 (newest)
+
+2026-12-30. OpenVPN on Windows no longer gives up on ordinary accounts while it is still starting. If OpenVPN stops, its own reason is shown.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.15.3_amd64.deb](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/univpn_0.15.3_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.3-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/univpn-0.15.3-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.15.3-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/UniVPN-0.15.3-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.15.3-setup.exe](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/UniVPN-0.15.3-setup.exe) | 73 MB |
+| Windows | [UniVPN-0.15.3.msi](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/UniVPN-0.15.3.msi) | 73 MB |
+| Mac with Apple's processor | [UniVPN-0.15.3-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/UniVPN-0.15.3-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.15.3-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/UniVPN-0.15.3-mac-x64.zip) | 55 MB |
+| Source of OpenConnect | [UniVPN-0.15.3-openconnect-source.zip](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/UniVPN-0.15.3-openconnect-source.zip) | 80 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/992579fc176095aebf71ef4bb35ae99462d09f4d/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/09a77f262c6a35821d0542e1bb388da7d8c0a3c1)
+
+## 0.15.2
+
+2026-12-30. WireGuard, Shadowsocks and OpenConnect come with the Windows installer, so only OpenVPN has to be installed separately.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.15.2_amd64.deb](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/univpn_0.15.2_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.2-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/univpn-0.15.2-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.15.2-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/UniVPN-0.15.2-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.15.2-setup.exe](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/UniVPN-0.15.2-setup.exe) | 73 MB |
+| Windows | [UniVPN-0.15.2.msi](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/UniVPN-0.15.2.msi) | 73 MB |
+| Mac with Apple's processor | [UniVPN-0.15.2-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/UniVPN-0.15.2-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.15.2-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/UniVPN-0.15.2-mac-x64.zip) | 55 MB |
+| Source of OpenConnect | [UniVPN-0.15.2-openconnect-source.zip](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/UniVPN-0.15.2-openconnect-source.zip) | 80 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/c4ae35f38f16548914879c015121fd7aa13425bf/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/843bf9a9ce84287a541c7096cfec2b11b532703c)
+
+## 0.15.1
+
+2026-12-30. UniVPN opens by itself after installing. For Windows there is also a setup `.exe`.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.15.1_amd64.deb](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/univpn_0.15.1_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.1-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/univpn-0.15.1-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.15.1-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/UniVPN-0.15.1-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.15.1-setup.exe](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/UniVPN-0.15.1-setup.exe) | 60 MB |
+| Windows | [UniVPN-0.15.1.msi](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/UniVPN-0.15.1.msi) | 60 MB |
+| Mac with Apple's processor | [UniVPN-0.15.1-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/UniVPN-0.15.1-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.15.1-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/UniVPN-0.15.1-mac-x64.zip) | 55 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/bb8ab8ada31f61d2b86f06b14dbd621f63ec51f3/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/ced3f05818191b2fbad27e6d7e18d8eac633979f)
+
+## 0.15.0
+
+2026-12-30. Export and import of profiles, to move them to another computer. First packages for macOS.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.15.0_amd64.deb](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/univpn_0.15.0_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.0-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/univpn-0.15.0-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.15.0-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/UniVPN-0.15.0-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.15.0.msi](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/UniVPN-0.15.0.msi) | 60 MB |
+| Mac with Apple's processor | [UniVPN-0.15.0-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/UniVPN-0.15.0-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.15.0-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/UniVPN-0.15.0-mac-x64.zip) | 55 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/9952c3cb37e37e06b73cef54665c88a45eadd994/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/23dab3501f133a7ecee5be6443fecc6456b4c6f4)
+
+## 0.14.1
+
+2026-12-29. OpenVPN no longer hangs on Windows while it starts.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.14.1_amd64.deb](https://github.com/isheikh03/UniVPN/raw/a98d2d6600b34fece10fd4f236a0a947b2096bc8/univpn_0.14.1_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.14.1-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/a98d2d6600b34fece10fd4f236a0a947b2096bc8/univpn-0.14.1-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.14.1-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/a98d2d6600b34fece10fd4f236a0a947b2096bc8/UniVPN-0.14.1-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.14.1.msi](https://github.com/isheikh03/UniVPN/raw/a98d2d6600b34fece10fd4f236a0a947b2096bc8/UniVPN-0.14.1.msi) | 60 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/a98d2d6600b34fece10fd4f236a0a947b2096bc8/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/fe161e21e199d09da3127e64ebd8e32ada20667f)
+
+## 0.14.0
+
+2026-12-29. Windows: OpenVPN, WireGuard, Shadowsocks, AnyConnect, Fortinet, a kill switch and the proxy setting. The packages are about half as large.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.14.0_amd64.deb](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/univpn_0.14.0_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.14.0-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/univpn-0.14.0-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.14.0-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/UniVPN-0.14.0-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.14.0.msi](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/UniVPN-0.14.0.msi) | 60 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/8d58e1c384a4cfd1dab40322dc124243ef5042ef)
+
+## 0.13.3
+
+2026-12-29. The first version for download: complete for Linux, and an early one for Windows.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.13.3_amd64.deb](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/univpn_0.13.3_amd64.deb) | 81 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.13.3-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/univpn-0.13.3-1.x86_64.rpm) | 83 MB |
+| Other Linux systems | [UniVPN-0.13.3-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/UniVPN-0.13.3-x86_64.AppImage) | 90 MB |
+| Windows | [UniVPN-0.13.3.msi](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/UniVPN-0.13.3.msi) | 92 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/509252dcf949b3fcd7d997318d15fdb666e4f150)
