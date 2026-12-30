@@ -25,6 +25,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -82,12 +83,14 @@ class MacPlatformTest {
         var asked = 0
         var round = 0
         val monitor = MacNetworkMonitor(
-            { if (++round == 2) throw MacException("Reading", 1002) else home }, { if (round < 4) links else links.take(1) }, { asked++; hardware }, 1.milliseconds, { null },
+            { if (++round == 2) throw MacException("Reading", 1002) else home }, { if (round < 4) links else links.drop(1) }, { asked++; hardware }, 1.milliseconds, { null },
         )
-        val seen = monitor.status().take(3).toList()
+        // Something changes in the fourth round and never again, so it doesn't matter how far the monitor is ahead when this stops.
+        val seen = monitor.status().take(4).toList()
         assertIs<NetworkStatus.Unavailable>(seen[1])
         assertEquals(seen[0], seen[2])
-        assertEquals(1, asked)
+        assertNotEquals(seen[2], seen[3])
+        assertEquals(2, asked)
     }
 
     @Test

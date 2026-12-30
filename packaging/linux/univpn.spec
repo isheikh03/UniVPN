@@ -21,6 +21,8 @@ Fortinet VPNs, SSH tunnels, proxies and Shadowsocks from one window.
 mkdir -p %{buildroot}
 cp -r --preserve=all %{tree}/. %{buildroot}/
 
+%posttrans -f %{open}
+
 %files
 %defattr(-,root,root,-)
 /opt/univpn

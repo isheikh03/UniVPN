@@ -14,3 +14,5 @@ for file in UniVPN.exe THIRD-PARTY.txt app/UniVPN.cfg app/icudtl.dat app/skiko-w
 chmod -R u+w out
 (cd out/UniVPN && find . -type f -printf '%P\n' | sort | wixl-heat -p '' --directory-ref INSTALLDIR --component-group Files --var var.Files --win64) > files.wxs
 wixl --arch x64 -D Version="$VERSION" -D Files=out/UniVPN -D Win64=yes -o "/tmp/UniVPN-$VERSION.msi" univpn.wxs files.wxs
+# wixl only prints a warning when it leaves something out. 242 is: start a program, don't wait for it, ignore its result.
+msiinfo export "/tmp/UniVPN-$VERSION.msi" CustomAction | grep -q "^OpenUniVPN.242.EXPLORER." || { echo "The installer doesn't open UniVPN." >&2; exit 1; }

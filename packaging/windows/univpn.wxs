@@ -20,5 +20,13 @@
       </Component>
     </DirectoryRef>
     <Feature Id="Main" Level="1"><ComponentRef Id="Shortcuts"/><ComponentGroupRef Id="Files"/></Feature>
+    <!-- Opens UniVPN when somebody installed or updated it by hand, but not when an administrator's tools do it without windows. Explorer
+         starts it, so it runs as the user who is signed in and not with the rights of the installer. If that fails, the installation still counts. -->
+    <CustomAction Id="FindExplorer" Property="EXPLORER" Value="[WindowsFolder]explorer.exe"/>
+    <CustomAction Id="OpenUniVPN" Property="EXPLORER" ExeCommand="&quot;[INSTALLDIR]UniVPN.exe&quot;" Execute="immediate" Impersonate="yes" Return="asyncNoWait"/>
+    <InstallExecuteSequence>
+      <Custom Action="FindExplorer" Sequence="6610">NOT Installed AND UILevel = 5</Custom>
+      <Custom Action="OpenUniVPN" Sequence="6620">NOT Installed AND UILevel = 5</Custom>
+    </InstallExecuteSequence>
   </Product>
 </Wix>

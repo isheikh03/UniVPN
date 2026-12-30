@@ -22,11 +22,12 @@ cp -r --preserve=all "$tree" /tmp/deb; mkdir /tmp/deb/DEBIAN
 sed "s/@VERSION@/$VERSION/; s/@SIZE@/$(du -sk "$tree" | cut -f1)/" "$here/control" > /tmp/deb/DEBIAN/control
 # Packages before 0.9.0 can fail to remove their menu entry. Then dpkg asks this package whether to go on.
 printf '#!/bin/sh\nexit 0\n' > /tmp/deb/DEBIAN/prerm; chmod 755 /tmp/deb/DEBIAN/prerm
+{ printf '#!/bin/sh\n[ "$1" = configure ] || exit 0\n'; cat "$here/open.sh"; } > /tmp/deb/DEBIAN/postinst; chmod 755 /tmp/deb/DEBIAN/postinst
 (cd /tmp/deb && find opt usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 dpkg-deb --root-owner-group -Zxz -z9 -Sextreme --build /tmp/deb "/out/univpn_${VERSION}_amd64.deb" >/dev/null
 
 # --- .rpm
-rpmbuild -bb --quiet --define "_topdir /tmp/rpm" --define "_dbpath /tmp/rpmdb" --define "version_ $VERSION" --define "tree $tree" --define "_rpmdir /out" --define '_rpmfilename %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm' \
+rpmbuild -bb --quiet --define "_topdir /tmp/rpm" --define "_dbpath /tmp/rpmdb" --define "version_ $VERSION" --define "tree $tree" --define "open $here/open.sh" --define "_rpmdir /out" --define '_rpmfilename %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm' \
   --define 'use_source_date_epoch_as_buildtime 1' --define 'build_mtime_policy clamp_to_source_date_epoch' --define '_buildhost localhost' --define '_binary_payload w9.xzdio' "$here/univpn.spec"
 
 # --- AppImage
