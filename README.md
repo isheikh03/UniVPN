@@ -16,7 +16,7 @@ For 64-bit computers (x86-64), and for Macs with macOS 12 or newer. Java is incl
 | Debian, Ubuntu | [univpn_0.15.1_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.15.1_amd64.deb) |
 | Fedora, Red Hat family, openSUSE | [univpn-0.15.1-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.15.1-1.x86_64.rpm) |
 | Other Linux systems | [UniVPN-0.15.1-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-x86_64.AppImage) |
-| Windows (early version) | [UniVPN-0.15.1-setup.exe](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-setup.exe) or [UniVPN-0.15.1.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1.msi), both install the same |
+| Windows (early version) | [UniVPN-0.15.1-setup.exe](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-setup.exe) or [UniVPN-0.15.1.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1.msi)<br>Both install the same |
 | Mac with Apple's processor, M1 or newer (first version) | [UniVPN-0.15.1-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-mac-arm64.zip) |
 | Mac with an Intel processor (first version) | [UniVPN-0.15.1-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-mac-x64.zip) |
 
