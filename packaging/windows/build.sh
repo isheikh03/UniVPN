@@ -35,10 +35,14 @@ unzip -qo "$skiko" skiko-windows-x64.dll skiko-windows-x64.dll.sha256 icudtl.dat
   --add-modules java.base,java.desktop,java.logging,java.sql,java.naming,java.management,jdk.crypto.ec,jdk.crypto.mscapi,jdk.security.auth,jdk.unsupported
 find "$work/runtime" -name '*.lib' -delete # Only for compiling programs in C.
 cp "$here/univpn.ico" "$here/univpn.wxs" "$here/package.sh" "$root/packaging/THIRD-PARTY.txt" "$work/"
-# OpenConnect has licences of its own, so it only gets in when somebody decided that. See packaging/windows/openconnect/build.sh.
-if [ "${UNIVPN_OPENCONNECT:-0}" = 1 ]; then
+# Programs by others that UniVPN runs, so that users don't have to install them.
+"$here/programs.sh"
+cp -r "$root"/build/windows-programs/{wireguard,shadowsocks} "$work/"
+# The licence of OpenConnect wants its source next to the installer, so that is made here too. UNIVPN_OPENCONNECT=0 leaves both out.
+if [ "${UNIVPN_OPENCONNECT:-1}" = 1 ]; then
   [ -s "$root/build/windows-openconnect/openconnect.exe" ] || "$here/openconnect/build.sh"
   cp -r "$root/build/windows-openconnect" "$work/openconnect"
+  "$here/openconnect/source.sh" "$out/UniVPN-$version-openconnect-source.zip"
 fi
 chmod -R a+rX "$work"
 
@@ -48,6 +52,6 @@ docker run --name "$name" --network none -e VERSION="$version" -v "$work:/work:r
 docker cp -q "$name:/tmp/UniVPN-$version.msi" "$out/"
 cd "$out"
 # Next to the Linux packages in the list, if packaging/linux/build.sh made one.
-{ grep -v '\.msi$' SHA256SUMS 2>/dev/null || true; sha256sum "UniVPN-$version.msi"; } > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS
-tail -1 SHA256SUMS
+{ grep -vE '\.msi$|openconnect-source' SHA256SUMS 2>/dev/null || true; sha256sum "UniVPN-$version.msi"; [ "${UNIVPN_OPENCONNECT:-1}" != 1 ] || sha256sum "UniVPN-$version-openconnect-source.zip"; } > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS
+grep -E '\.msi$|openconnect-source' SHA256SUMS
 UNIVPN_PACKAGES="$out" "$here/setup.sh"

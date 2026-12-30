@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compiles OpenConnect for Windows from its signed source into build/windows-openconnect. Needs Docker.
-# There is no current official one. packaging/windows/build.sh puts the result into the installer if UNIVPN_OPENCONNECT=1.
+# There is no current official one. packaging/windows/build.sh puts the result into the installer, and source.sh collects the source that belongs to it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd)
 work="$root/build/windows-tools/openconnect"; out="$root/build/windows-openconnect"

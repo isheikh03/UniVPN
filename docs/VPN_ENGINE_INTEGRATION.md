@@ -140,10 +140,10 @@ UniVPN runs one connection at a time, whether VPN, SSH or proxy. A proxy or SSH 
 |---|---|---|
 | IKEv2, L2TP, SSTP | The VPN client of Windows, through its Remote Access API | Nothing |
 | OpenVPN | The service of the official OpenVPN, controlled through OpenVPN's management interface | OpenVPN Community |
-| WireGuard | The tunnel service of the official WireGuard for Windows | WireGuard for Windows |
-| Shadowsocks | Separate program | `sslocal.exe` |
+| WireGuard | The tunnel service of the official WireGuard for Windows | Nothing. The installer brings `wireguard.exe`. An installed one goes before it |
+| Shadowsocks | Separate program | Nothing. The installer brings `sslocal.exe` |
 | SSH, proxies | Built in | Nothing |
-| AnyConnect, Fortinet | OpenConnect, in a second copy of UniVPN with administrator rights | OpenConnect in the installer |
+| AnyConnect, Fortinet | OpenConnect, in a second copy of UniVPN with administrator rights | Nothing. The installer brings OpenConnect |
 | IPsec with a group | None yet | |
 
 - **OpenVPN:** `Connected` needs OpenVPN's own message and an adapter in Windows with the VPN's address. The service never closes OpenVPN's input, so that text ends with Ctrl+Z, which Windows programs take as the end. It also takes only 4,096 characters at the start, so only the keys go that way, and the rest is in a file. An RSA key of 4096 bits together with a `tls-crypt` key just fits. The management interface gets one order at a time, and the next one only after the answer: on Windows, OpenVPN reads on while it still works on an order, and two orders can get lost that way. After a connection, UniVPN waits until the service has hung up, because only then are all addresses, routes and name servers put back.
@@ -152,9 +152,13 @@ UniVPN runs one connection at a time, whether VPN, SSH or proxy. A proxy or SSH 
 - **Kill switch:** for all of these except SSTP, Shadowsocks, SSH and proxies. See [how it works](PLATFORM_INTEGRATION.md#kill-switch-on-windows). The coordinator lets the VPN's adapter through before it reports `Connected`. WireGuard does that itself, earlier, because it contacts the server only when something goes into the tunnel.
 - **Tested so far:** see the [roadmap](ROADMAP.md#windows-step-by-step).
 
+### WireGuard and Shadowsocks for Windows
+
+`packaging/windows/programs.sh` takes `wireguard.exe` and `sslocal.exe` out of the official downloads, checks them against known sums and leaves them unchanged, so the signature of WireGuard's makers stays valid. Both have the MIT licence. The driver inside `wireguard.exe` has one of its own, which allows this together with a program that uses it through its official interface. The licences of all parts are in `LICENSES.txt` next to each program. `wg.exe` is left out: it has the GPL, and UniVPN doesn't need it. New versions of these programs only come with a new version of UniVPN, so look for security updates before each release.
+
 ### OpenConnect for Windows
 
-The newest official one is from June 2024, and a program that is years behind shouldn't handle company sign-ins. `packaging/windows/openconnect/build.sh` compiles the current version, 9.21, from its signed source. `UNIVPN_OPENCONNECT=1 packaging/windows/build.sh` puts it into the installer, in a folder of its own.
+The newest official one is from June 2024, and a program that is years behind shouldn't handle company sign-ins. `packaging/windows/openconnect/build.sh` compiles the current version, 9.21, from its signed source. `packaging/windows/build.sh` puts it into the installer, in a folder of its own.
 
 | Part | Licence | What it asks for |
 |---|---|---|
@@ -163,7 +167,7 @@ The newest official one is from June 2024, and a program that is years behind sh
 | GCC runtime, libxml2, zlib, winpthreads, win-iconv | Permissive, or with an exception for programs like this | The licence text |
 | Wintun | Its makers' licence for the finished file | Unchanged, and only together with a program that uses it through its official interface |
 
-It runs as a separate, unchanged program, and all licence texts are in `openconnect/licences`. Whoever publishes such an installer must also offer the source code, for example as files next to the installer. This is the reading of the author of the code, not legal advice.
+It runs as a separate, unchanged program, and all licence texts are in `openconnect/licences`. Whoever publishes such an installer must also offer the source code. `packaging/windows/openconnect/source.sh` puts it into a `.zip`, which belongs next to the installer. This is the reading of the author of the code, not legal advice.
 
 ## macOS
 

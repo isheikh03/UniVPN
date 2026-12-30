@@ -65,10 +65,10 @@ class MacShadowsocks(
     override fun stop(process: Process) = release(process)
 }
 
-/** [programs] is where users put the client, as it has no installer. [adopt] makes Windows end it together with UniVPN. */
-class WindowsShadowsocks(private val programs: Path, override val runtime: Path, path: String = System.getenv("PATH").orEmpty(), private val adopt: (Process) -> Unit) : ShadowsocksClients {
+/** [programs] is where users can put a client of their own, which goes before the [included] one that comes with UniVPN. [adopt] makes Windows end it together with UniVPN. */
+class WindowsShadowsocks(private val programs: Path, override val runtime: Path, path: String = System.getenv("PATH").orEmpty(), included: Path? = null, private val adopt: (Process) -> Unit) : ShadowsocksClients {
     override val names = listOf("sslocal.exe")
-    override val folders = listOf(programs) + path.split(';').filter { DRIVE.matchesAt(it, 0) }.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
+    override val folders = listOfNotNull(programs, included) + path.split(';').filter { DRIVE.matchesAt(it, 0) }.mapNotNull { runCatching { Path.of(it) }.getOrNull() }
     override val missing get() = EngineAvailability.Missing(
         "Shadowsocks isn't installed",
         "Open github.com/shadowsocks/shadowsocks-rust/releases and download the file whose name ends in \"x86_64-pc-windows-msvc.zip\". Copy sslocal.exe from it into the folder $programs. Then come back here.",

@@ -1,6 +1,6 @@
 # UniVPN
 
-A desktop VPN client for Linux, with an early version for Windows and a first one for macOS. Version 0.15.1 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
+A desktop VPN client for Linux, with an early version for Windows and a first one for macOS. Version 0.15.2 is complete for Linux, up to the points in the [roadmap](docs/ROADMAP.md#before-a-public-release) that need a decision, an account or another computer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
@@ -13,16 +13,16 @@ For 64-bit computers (x86-64), and for Macs with macOS 12 or newer. Java is incl
 
 | System | Download |
 |---|---|
-| Debian, Ubuntu | [univpn_0.15.1_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.15.1_amd64.deb) |
-| Fedora, Red Hat family, openSUSE | [univpn-0.15.1-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.15.1-1.x86_64.rpm) |
-| Other Linux systems | [UniVPN-0.15.1-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-x86_64.AppImage) |
-| Windows (early version) | [UniVPN-0.15.1-setup.exe](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-setup.exe) or [UniVPN-0.15.1.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1.msi)<br>Both install the same |
-| Mac with Apple's processor, M1 or newer (first version) | [UniVPN-0.15.1-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-mac-arm64.zip) |
-| Mac with an Intel processor (first version) | [UniVPN-0.15.1-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.1-mac-x64.zip) |
+| Debian, Ubuntu | [univpn_0.15.2_amd64.deb](https://github.com/isheikh03/UniVPN/raw/downloads/univpn_0.15.2_amd64.deb) |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.2-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/downloads/univpn-0.15.2-1.x86_64.rpm) |
+| Other Linux systems | [UniVPN-0.15.2-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2-x86_64.AppImage) |
+| Windows (early version) | [UniVPN-0.15.2-setup.exe](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2-setup.exe) or [UniVPN-0.15.2.msi](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2.msi)<br>Both install the same |
+| Mac with Apple's processor, M1 or newer (first version) | [UniVPN-0.15.2-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2-mac-arm64.zip) |
+| Mac with an Intel processor (first version) | [UniVPN-0.15.2-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2-mac-x64.zip) |
 
 [How to install](docs/INSTALLATION.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
 
-> **Windows is an early version.** OpenVPN, WireGuard, IKEv2, L2TP, SSTP, SSH tunnels and Shadowsocks connected on a test computer with Windows, to servers made for the tests. If OpenVPN sometimes ran out of time for you in version 0.14.0, install this one. OpenVPN, WireGuard and Shadowsocks need their [official programs](docs/INSTALLATION.md#what-the-vpn-types-need-on-windows). The kill switch and the proxy setting are new and not tested on Windows. AnyConnect, Fortinet and IPsec with a group name can be saved, but not connected with this installer. The installer isn't signed, so Windows shows a warning.
+> **Windows is an early version.** OpenVPN, WireGuard, IKEv2, L2TP, SSTP, SSH tunnels and Shadowsocks connected on a test computer with Windows, to servers made for the tests. Only OpenVPN needs [one more program](docs/INSTALLATION.md#what-the-vpn-types-need-on-windows). WireGuard, Shadowsocks and OpenConnect are included. AnyConnect, Fortinet, the kill switch and the proxy setting are new and not tested on Windows. IPsec with a group name can be saved, but not connected yet. The installer isn't signed, so Windows shows a warning. The [source code of OpenConnect](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2-openconnect-source.zip) and its libraries is there for everyone who wants it.
 
 > **macOS has a first version.** WireGuard and OpenVPN connected on a test Mac with Apple's processor and macOS 15, to servers made for the tests. The file for Intel was never tried on an Intel Mac. OpenVPN and Shadowsocks need [one more program](docs/INSTALLATION.md#macos). There is no kill switch, and the other VPN types can be saved, but not connected yet. UniVPN isn't signed with an Apple account, so macOS stops the first start until you [allow it in the system settings](docs/INSTALLATION.md#macos).
 

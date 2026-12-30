@@ -25,11 +25,15 @@ import app.univpn.platform.windows.Adapter
 import app.univpn.platform.windows.AdapterCounters
 import app.univpn.platform.windows.ServiceState
 import app.univpn.platform.windows.ServiceStatus
+import app.univpn.platform.windows.UserRegistry
 import app.univpn.platform.windows.WindowsException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -38,6 +42,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -167,8 +172,29 @@ class WireGuardForWindowsTest {
         assertTrue(Regex("UniVPN-[0-9a-f]{8}").matches(WireGuardService.tunnel(account)))
         assertNotEquals(WireGuardService.tunnel(account), WireGuardService.tunnel("S-1-5-21-1-2-3-1002"))
         for (wrong in listOf(emptyList(), listOf(account), listOf(account, "/tmp/other.conf.dpapi"), listOf(account, "relative"), listOf(account, "/tmp/${WireGuardService.tunnel(account)}.conf.dpapi", "more"))) {
-            assertEquals(87, WireGuardService.run(wrong), "$wrong")
+            assertEquals(87, WireGuardService.run(wrong, null), "$wrong")
         }
+    }
+
+    @Test
+    fun `an installed WireGuard goes before the included one, which counts only where it takes an administrator to change it`(@TempDir disk: Path) {
+        val computer = object : UserRegistry {
+            override fun text(key: String, name: String) = "${disk.resolve("Program Files")}"
+            override fun number(key: String, name: String) = null
+            override fun bytes(key: String, name: String) = null
+            override fun setText(key: String, name: String, value: String) = error("Changes nothing")
+            override fun remove(key: String, name: String) = error("Changes nothing")
+        }
+        fun place(path: String) = disk.resolve(path).also { Files.createDirectories(it.parent); Files.write(it, byteArrayOf(1)) }
+        val launcher = place("Program Files/UniVPN/UniVPN.exe")
+        val elsewhere = place("Downloads/UniVPN/UniVPN.exe")
+        place("Downloads/UniVPN/wireguard/wireguard.exe")
+        assertNull(WireGuardService.program(launcher, computer))
+        assertNull(WireGuardService.program(elsewhere, computer))
+        val included = place("Program Files/UniVPN/wireguard/wireguard.exe")
+        assertEquals(included, WireGuardService.program(launcher, computer))
+        assertNull(WireGuardService.program(null, computer))
+        assertEquals(place("Program Files/WireGuard/wireguard.exe"), WireGuardService.program(launcher, computer))
     }
 
     @Test

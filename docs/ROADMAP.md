@@ -52,4 +52,3 @@ These need a decision, an account or another person:
 - **How VPNs connect on macOS.** For now with the official programs and a helper that has administrator rights, as on Windows, because that needs no Apple account. Apple's own way is a Network Extension. It needs the paid account and a part written in Swift, and would make the helper unnecessary.
 - **Order of phases.** The specification puts SSH and proxies before OpenVPN and WireGuard. They were swapped, because OpenVPN and WireGuard are the main use and share the NetworkManager work.
 - **License of UniVPN.** Closed source is assumed. This affects which programs can be bundled.
-- **OpenConnect in the Windows installer.** See [its licences](VPN_ENGINE_INTEGRATION.md#openconnect-for-windows). The published installer doesn't contain it.

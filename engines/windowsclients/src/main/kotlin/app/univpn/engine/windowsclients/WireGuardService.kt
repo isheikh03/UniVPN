@@ -51,14 +51,14 @@ class WireGuardService(private val launcher: Path?, private val folder: Path, pr
     private val file = folder.resolve(name + SUFFIX).toAbsolutePath()
 
     override fun availability(): EngineAvailability =
-        if (program(computer) != null) EngineAvailability.Available(null)
+        if (program(launcher, computer) != null) EngineAvailability.Available(null)
         else EngineAvailability.Missing("WireGuard isn't installed", "Download WireGuard for Windows from wireguard.com/install and install it. Then come back here.")
 
-    override fun status(): ServiceStatus? = program(computer)?.let { Services.status(service, command(it, file)) }
+    override fun status(): ServiceStatus? = program(launcher, computer)?.let { Services.status(service, command(it, file)) }
 
     override fun setUp(): Boolean {
         // Without its own program file, UniVPN runs from the build, and whoever does that can give it the rights.
-        val result = if (launcher == null) run(listOf(account, "$file"), computer) else Elevation.run(launcher, listOf(OPTION, account, "$file")) ?: return false
+        val result = if (launcher == null) run(listOf(account, "$file"), null, computer) else Elevation.run(launcher, listOf(OPTION, account, "$file")) ?: return false
         if (result != 0 || status() == null) throw WindowsException("Setting up WireGuard", result)
         return true
     }
@@ -91,11 +91,11 @@ class WireGuardService(private val launcher: Path?, private val folder: Path, pr
         private const val SUFFIX = ".conf.dpapi"
 
         /** The result is 0, or the error number of Windows. Everything is checked again here, as this part has the rights. */
-        fun run(arguments: List<String>, computer: UserRegistry = WindowsRegistry.COMPUTER): Int = try {
+        fun run(arguments: List<String>, launcher: Path?, computer: UserRegistry = WindowsRegistry.COMPUTER): Int = try {
             val (account, config) = arguments
             val file = Path.of(config)
             require(arguments.size == 2 && file.isAbsolute && '"' !in config && file.fileName.toString() == tunnel(account) + SUFFIX)
-            val program = checkNotNull(program(computer))
+            val program = checkNotNull(program(launcher, computer))
             Services.create(SERVICE + tunnel(account), "WireGuard Tunnel: ${tunnel(account)}", command(program, file), account)
             0
         } catch (e: WindowsException) {
@@ -108,9 +108,17 @@ class WireGuardService(private val launcher: Path?, private val folder: Path, pr
 
         private fun command(program: Path, file: Path) = "\"$program\" /tunnelservice \"$file\""
 
-        /** Only from the folder that takes an administrator to change. The registry says where it is, as anyone can set variables. */
-        internal fun program(computer: UserRegistry): Path? = try {
-            computer.text("SOFTWARE\\Microsoft\\Windows\\CurrentVersion", "ProgramFilesDir")?.let { Path.of(it, "WireGuard", "wireguard.exe") }?.takeIf(Files::isRegularFile)
+        /**
+         * An installed WireGuard, or else the one that comes with UniVPN. Only from the folder that takes an administrator to change.
+         * The registry says where it is, as anyone can set variables.
+         */
+        internal fun program(launcher: Path?, computer: UserRegistry): Path? = installed(computer) ?: launcher?.takeIf { ElevatedPart.isInstalled(it, computer) }?.resolveSibling(FOLDER)?.resolve(PROGRAM)?.takeIf(Files::isRegularFile)
+
+        private const val FOLDER = "wireguard"
+        private const val PROGRAM = "wireguard.exe"
+
+        private fun installed(computer: UserRegistry): Path? = try {
+            computer.text("SOFTWARE\\Microsoft\\Windows\\CurrentVersion", "ProgramFilesDir")?.let { Path.of(it, "WireGuard", PROGRAM) }?.takeIf(Files::isRegularFile)
         } catch (_: InvalidPathException) {
             null
         }

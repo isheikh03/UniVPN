@@ -148,7 +148,7 @@ object WindowsHost : HostSystem {
     override val state = "This is an early version for Windows. SSH tunnels and SOCKS5, HTTP and HTTPS proxies connect. IKEv2, L2TP, SSTP, OpenVPN, WireGuard and Shadowsocks are still being tested and can fail. AnyConnect, Fortinet and the kill switch are new and haven't been tested on Windows. IPsec with a group name can be saved, but not connected yet."
     override fun openRunning() = SecondStart.request(paths.data)
     override fun singleStep(arguments: List<String>) = when (arguments.firstOrNull()) {
-        WireGuardService.OPTION -> WireGuardService.run(arguments.drop(1))
+        WireGuardService.OPTION -> WireGuardService.run(arguments.drop(1), HostSystem.launcher()?.let(Path::of))
         OpenConnectHelper.OPTION -> OpenConnectHelper.run(arguments.drop(1), HostSystem.launcher()?.let(Path::of))
         KillSwitchHelper.OPTION -> KillSwitchHelper.run(arguments.drop(1), HostSystem.launcher()?.let(Path::of))
         WindowsProxy.OPTION -> WindowsProxy.run(arguments.drop(1), proxyJournal(paths.data))
@@ -171,7 +171,7 @@ object WindowsHost : HostSystem {
                         OpenVpnForWindows(OpenVpnService(), data, get(), Adapters::read),
                         OpenConnectForWindows(HostSystem.launcher()?.let(Path::of), data, data.resolve("trusted_servers"), get()),
                         SshEngine(get(), data.resolve("known_hosts")), ProxyEngine(get()),
-                        ShadowsocksEngine(get(), WindowsShadowsocks(programs(data), data, adopt = ChildProcesses::adopt)),
+                        ShadowsocksEngine(get(), WindowsShadowsocks(programs(data), data, included = HostSystem.launcher()?.let { Path.of(it).resolveSibling("shadowsocks") }, adopt = ChildProcesses::adopt)),
                     ),
             )
         }

@@ -2,8 +2,8 @@
 # Runs inside the container of build.sh.
 set -euo pipefail
 cp -r /work ~/w; cd ~/w; chmod -R u+w .
-content=(--app-content THIRD-PARTY.txt); more=()
-if [ -d openconnect ]; then content+=(--app-content openconnect); more=(openconnect/openconnect.exe openconnect/wintun.dll openconnect/network.js openconnect/licences/README.txt); fi
+content=(--app-content THIRD-PARTY.txt --app-content wireguard --app-content shadowsocks); more=({wireguard,shadowsocks}/LICENSES.txt wireguard/wireguard.exe shadowsocks/sslocal.exe)
+if [ -d openconnect ]; then content+=(--app-content openconnect); more+=(openconnect/openconnect.exe openconnect/wintun.dll openconnect/network.js openconnect/licences/README.txt); fi
 # Java complains about parts of Windows that Wine doesn't have. The checks below decide whether it worked.
 wine /jdk/bin/jpackage.exe --type app-image --dest out --name UniVPN --app-version "$VERSION" --vendor UniVPN --description "Simple, secure VPN client" \
   --icon univpn.ico --input input --runtime-image runtime "${content[@]}" --main-jar "$(cd input && ls "app-$VERSION"*.jar)" --main-class univpn.UniVPN \

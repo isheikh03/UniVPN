@@ -6,10 +6,10 @@ UniVPN needs a 64-bit x86 computer, or a Mac of any kind. Java is included. The 
 
 | System | File | Install |
 |---|---|---|
-| Debian, Ubuntu | `univpn_0.15.1_amd64.deb` | `sudo apt install ./univpn_0.15.1_amd64.deb` |
-| Fedora, Red Hat family | `univpn-0.15.1-1.x86_64.rpm` | `sudo dnf install ./univpn-0.15.1-1.x86_64.rpm` |
-| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./univpn-0.15.1-1.x86_64.rpm` |
-| Others | `UniVPN-0.15.1-x86_64.AppImage` | Make it executable and start it. Nothing is installed |
+| Debian, Ubuntu | `univpn_0.15.2_amd64.deb` | `sudo apt install ./univpn_0.15.2_amd64.deb` |
+| Fedora, Red Hat family | `univpn-0.15.2-1.x86_64.rpm` | `sudo dnf install ./univpn-0.15.2-1.x86_64.rpm` |
+| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./univpn-0.15.2-1.x86_64.rpm` |
+| Others | `UniVPN-0.15.2-x86_64.AppImage` | Make it executable and start it. Nothing is installed |
 
 After installing or updating the `.deb` or `.rpm`, UniVPN opens by itself for the person at the screen. It then also is in the application menu. If UniVPN was already running during an update, quit it and start it again to get the new version.
 
@@ -27,35 +27,35 @@ gpg --verify SHA256SUMS.asc && sha256sum --check --ignore-missing SHA256SUMS
 
 This is an early version. The [README](../README.md#download) says what works.
 
-1. Open `UniVPN-0.15.1-setup.exe` or `UniVPN-0.15.1.msi`. Both install the same program, and each can update what the other installed. Windows asks for administrator rights, because UniVPN is installed for all users.
-2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.15.1-setup.exe` in PowerShell, or the same with the `.msi`, must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
-3. UniVPN opens by itself when the installation is done. Later, start it from the Start menu. For an installation without windows, run `UniVPN-0.15.1-setup.exe /S` or `msiexec /i UniVPN-0.15.1.msi /qn` as administrator. Then nothing opens.
+1. Open `UniVPN-0.15.2-setup.exe` or `UniVPN-0.15.2.msi`. Both install the same program, and each can update what the other installed. Windows asks for administrator rights, because UniVPN is installed for all users.
+2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.15.2-setup.exe` in PowerShell, or the same with the `.msi`, must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
+3. UniVPN opens by itself when the installation is done. Later, start it from the Start menu. For an installation without windows, run `UniVPN-0.15.2-setup.exe /S` or `msiexec /i UniVPN-0.15.2.msi /qn` as administrator. Then nothing opens.
 
 A newer version replaces the old one and keeps your profiles. To remove UniVPN, use **Settings > Apps**. Your data stays in `%LOCALAPPDATA%\UniVPN`, and saved passwords in the Windows Credential Manager. To remove those too, choose **Settings > Saved credentials > Remove all** in UniVPN before you uninstall it.
 
 ### What the VPN types need on Windows
 
-UniVPN tells you when a program is missing. Get each one only from its own website:
+Only OpenVPN needs a program that you install yourself. Get it only from its own website. The others come with UniVPN, unchanged as their makers publish them, or compiled from the official source for OpenConnect. Each has its licences in its folder.
 
-| VPN type | Program |
+| VPN type | What you do |
 |---|---|
 | OpenVPN | "OpenVPN Community" from [openvpn.net/community](https://openvpn.net/community/). An account without administrator rights must be in the group "OpenVPN Administrators" |
-| WireGuard | WireGuard for Windows from [wireguard.com/install](https://www.wireguard.com/install/). At the first connection, Windows asks once for an administrator's permission |
-| Shadowsocks | The file ending in `x86_64-pc-windows-msvc.zip` from [shadowsocks-rust](https://github.com/shadowsocks/shadowsocks-rust/releases). Copy `sslocal.exe` from it into `%LOCALAPPDATA%\UniVPN\programs` |
-| Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. The published ones don't. Windows asks for an administrator's permission each time you connect |
+| WireGuard | Nothing. At the first connection, Windows asks once for an administrator's permission. If WireGuard for Windows is installed, UniVPN uses that one |
+| Shadowsocks | Nothing. To use another version, copy its `sslocal.exe` into `%LOCALAPPDATA%\UniVPN\programs` |
+| Cisco AnyConnect, Fortinet | Nothing. Windows asks for an administrator's permission each time you connect. New, and not tested on Windows yet. They use OpenConnect, whose [source code](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.2-openconnect-source.zip) you can get here too |
 | IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
 
 The kill switch needs an administrator's permission once each time you start UniVPN. It is new and hasn't been tested on Windows.
 
 IPsec with a group name can be saved, but not connected yet.
 
-This installer was built on Linux. Installing, starting and removing it were tested with Wine, not yet on a real Windows.
+This installer was built on Linux. Installing, starting and removing it were tested with Wine. An installer made on Windows itself passed the same on a real Windows.
 
 ## macOS
 
 This is a first version. It was tried only on a test Mac with Apple's processor and macOS 15, never on an Intel Mac. It needs macOS 12 or newer.
 
-1. [Download](../README.md#download) the file for your Mac: `UniVPN-0.15.1-mac-arm64.zip` for Apple's own processors (M1 and newer), `UniVPN-0.15.1-mac-x64.zip` for Intel. **Apple menu > About This Mac** tells you which one you have.
+1. [Download](../README.md#download) the file for your Mac: `UniVPN-0.15.2-mac-arm64.zip` for Apple's own processors (M1 and newer), `UniVPN-0.15.2-mac-x64.zip` for Intel. **Apple menu > About This Mac** tells you which one you have.
 2. Open the `.zip`, move `UniVPN.app` to your **Applications** folder and open it there.
 3. macOS says that it can't check UniVPN, because it isn't signed with an Apple account. Open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once for each version. A program from a `.zip` can't open by itself on macOS.
 
