@@ -37,6 +37,9 @@ class OpenConnectForWindowsTest {
         "CISCO_SPLIT_INC" to "1", "CISCO_SPLIT_INC_0_ADDR" to "10.20.0.0", "CISCO_SPLIT_INC_0_MASKLEN" to "16",
     )
 
+    /** Names no networks. */
+    private val everything = offer.filterKeys { !it.startsWith("CISCO_SPLIT_INC") }
+
     private fun carries(plan: AdapterPlan, address: String): Boolean {
         val target = Block.of(address)
         return plan.networks.map(Block::of).any { it.size == target.size && it.without(target) != listOf(it) }
@@ -68,7 +71,7 @@ class OpenConnectForWindowsTest {
 
     @Test
     fun `all traffic goes in, except to the server and what the user keeps outside`() {
-        val plan = request(exclude = listOf("10.200.0.0/16")).plan(offer)
+        val plan = request(exclude = listOf("10.200.0.0/16")).plan(everything)
         assertTrue(carries(plan, "1.1.1.1/32") && carries(plan, "192.0.2.8/32") && carries(plan, "10.9.0.1/32"))
         assertFalse(carries(plan, "192.0.2.9/32"))
         assertFalse(carries(plan, "10.200.3.4/32"))
@@ -76,15 +79,31 @@ class OpenConnectForWindowsTest {
         assertEquals(listOf("10.9.0.5"), plan.addresses)
         assertEquals(1400, plan.mtu)
         assertEquals("corp.example.com", plan.domain)
-        assertTrue(carries(request(stopIpv6 = true).plan(offer), "2001:db8::1/128"))
+        assertTrue(carries(request(stopIpv6 = true).plan(everything), "2001:db8::1/128"))
+    }
+
+    @Test
+    fun `a server that names its own networks doesn't get the internet`() {
+        val plan = request(stopIpv6 = true, exclude = listOf("10.20.7.0/24")).plan(offer)
+        assertFalse(request().carriesInternet(offer))
+        assertTrue(carries(plan, "10.20.1.1/32") && carries(plan, "10.9.0.1/32"))
+        listOf("1.1.1.1/32", "10.20.7.1/32", "2001:db8::1/128").forEach { assertFalse(carries(plan, it), it) }
+        // This is how OpenConnect writes that a FortiGate takes everything.
+        for (more in listOf(mapOf("INTERNAL_IP4_NETMASKLEN" to "0"), mapOf("CISCO_SPLIT_INC_0_ADDR" to "0.0.0.0", "CISCO_SPLIT_INC_0_MASKLEN" to "0"))) {
+            assertTrue(request().carriesInternet(offer + more))
+            assertTrue(carries(request().plan(offer + more), "1.1.1.1/32"))
+            assertFalse(request(all = false).carriesInternet(offer + more))
+        }
+        val both = request().plan(offer + mapOf("INTERNAL_IP6_NETMASK" to "2001:db8:9::5/64", "INTERNAL_IP6_ADDRESS" to "2001:db8:9::5"))
+        assertTrue(carries(both, "2001:db8:1::1/128") && !carries(both, "1.1.1.1/32"))
     }
 
     @Test
     fun `only the networks of the vpn go in when the user wants that`() {
         val plan = request(all = false, include = listOf("172.16.0.0/12")).plan(offer + ("INTERNAL_IP4_DNS" to "10.77.0.1"))
         assertEquals(setOf("10.9.0.0/24", "10.20.0.0/16", "172.16.0.0/12", "10.77.0.1/32"), plan.networks.toSet())
-        val everything = request(all = false).plan(offer + mapOf("CISCO_SPLIT_INC_0_ADDR" to "0.0.0.0", "CISCO_SPLIT_INC_0_MASKLEN" to "0"))
-        assertFalse(carries(everything, "1.1.1.1/32"))
+        val all = request(all = false).plan(offer + mapOf("CISCO_SPLIT_INC_0_ADDR" to "0.0.0.0", "CISCO_SPLIT_INC_0_MASKLEN" to "0"))
+        assertFalse(carries(all, "1.1.1.1/32"))
     }
 
     /** A script plays OpenConnect and Windows' script program. */
@@ -119,7 +138,7 @@ class OpenConnectForWindowsTest {
     fun `sets up the adapter, says so, and ends with UniVPN`() {
         val applied = CopyOnWriteArrayList<Pair<Int, AdapterPlan>>()
         val heard = helper("echo \"got \$cookie\"\n$connected\nexec sleep 60", apply = { index, plan -> applied += index to plan }) { line, heard ->
-            await(heard, "up UniVPN")
+            await(heard, "up own")
             line.shutdownOutput()
         }
         assertEquals(12, applied.single().first)

@@ -39,7 +39,7 @@ internal interface FilterControl {
 /**
  * A kill switch made of Windows' own network filters. They don't depend on UniVPN's process, so they stay when the VPN drops
  * and even when UniVPN crashes. Changing them takes administrator rights, so a second copy of UniVPN does that. Windows asks
- * the user when it is first needed, and it stays ready until UniVPN ends.
+ * the user once, when it is first needed. The copy stays ready until UniVPN ends.
  *
  * It lets through: the VPN's servers, the local network, networks the user excluded, and the VPN itself.
  */
@@ -122,7 +122,7 @@ class KillSwitchForWindows internal constructor(
     }
 
     private fun begin(): FilterControl = try {
-        start()?.also { control = it } ?: throw KillSwitchException("The kill switch needs an administrator's permission. Try again and select Yes when Windows asks.")
+        start()?.also { control = it } ?: throw KillSwitchException("The kill switch needs an administrator's permission once. Try again and select Yes when Windows asks.")
     } catch (e: WindowsException) {
         log.error("Could not start the kill switch: {}, error {}", e.what, e.code)
         throw KillSwitchException("Windows couldn't start the kill switch (error ${e.code}). Restart the computer and try again.")
@@ -175,7 +175,7 @@ private class ElevatedFilters(private val part: ElevatedPart) : FilterControl {
             if (launcher == null || !ElevatedPart.isInstalled(launcher, computer)) {
                 throw KillSwitchException("The kill switch works only when UniVPN is installed with its installer, in the folder that Windows has for programs. Turn it off in the profile to connect.")
             }
-            return ElevatedPart.start(launcher, KillSwitchHelper.OPTION)?.let(::ElevatedFilters)
+            return ElevatedPart.start(launcher, Helper.KILL_SWITCH)?.let(::ElevatedFilters)
         }
     }
 }

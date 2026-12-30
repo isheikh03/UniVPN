@@ -21,8 +21,8 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 | 1 | The app itself, Credential Manager, network status, tray, start at sign-in, installer, SSH tunnels and proxies | Written. SSH tunnels and the installer from GitHub passed on a real Windows. Proxies had no real server there yet |
 | 2 | IKEv2, L2TP and SSTP with the VPN client that is part of Windows | All three connect on a real Windows, also many times in a row. In one earlier test run, the IKEv2 server stopped answering for a moment, and the cause isn't known |
 | 3 | OpenVPN, WireGuard and Shadowsocks with their official programs | All three connect on a real Windows, OpenVPN also with a profile like those from Sophos firewalls. The question for administrator rights was never seen, because the test computer never asks it |
-| 4 | The proxy setting of Windows. AnyConnect and Fortinet with an OpenConnect that UniVPN compiles itself | Written, not tested at all |
-| 5 | Kill switch, with the network filters of Windows | Written, not tested at all. It needs a computer to test on that may lose its connection |
+| 4 | The proxy setting of Windows. AnyConnect and Fortinet with an OpenConnect that UniVPN compiles itself | Written. Remembering the administrator's permission was tested with Wine, the tunnel itself wasn't tested by the project |
+| 5 | Kill switch, with the network filters of Windows | Written. Only remembering the permission was tested, with Wine. It needs a computer to test on that may lose its connection |
 | 6 | IPsec with a group name | Open. No maintained client for Windows is known |
 
 ## macOS, step by step

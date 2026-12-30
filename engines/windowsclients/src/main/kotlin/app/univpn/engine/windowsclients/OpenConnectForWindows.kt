@@ -124,10 +124,10 @@ class OpenConnectForWindows internal constructor(
             log.error("The sign-in gave something unexpected: {}", it)
             return emit(EngineEvent.Ended(EndReason.SYSTEM, "The server accepted your sign-in, but its answer has a form that UniVPN doesn't know ($it)."))
         }
-        emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Windows asks for permission to change the network. Select Yes to connect."))
-        val running = tunnel.start(request) ?: return emit(EngineEvent.Ended(EndReason.PERMISSION, "This type of VPN needs an administrator's permission each time it connects. Connect again and select Yes when Windows asks."))
+        emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, if (tunnel.isAllowed) "Starting the connection." else "Windows asks for an administrator's permission. This is needed only once."))
+        val running = tunnel.start(request) ?: return emit(EngineEvent.Ended(EndReason.PERMISSION, "Windows needs an administrator's permission once for this type of VPN. Connect again and select Yes when it asks."))
         try {
-            emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Starting the connection."))
+            emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Setting up the tunnel."))
             emit(follow(profile, running, guard))
         } finally {
             withContext(NonCancellable) {
@@ -139,6 +139,7 @@ class OpenConnectForWindows internal constructor(
     private suspend fun FlowCollector<EngineEvent>.follow(profile: VpnProfile, running: RunningOpenConnect, guard: Guard?): EngineEvent.Ended {
         val said = ArrayDeque<String>()
         var tunnel: TunnelInfo? = null
+        var internet = false
         var away = false
         var round = 0
         val started = System.nanoTime()
@@ -153,7 +154,7 @@ class OpenConnectForWindows internal constructor(
                 }
                 counters(name)?.let { emit(EngineEvent.Traffic(it.received, it.sent, !away && meter.responding(it.received, it.sent))) }
                 // Another network can bring IPv6 later.
-                if (guard == null && profile.network.allTraffic && profile.network.blockIpv6 && ++round % IPV6_EVERY == 0) probe.waysOut().ipv6.let { if (it != null && it != name) return IPV6_LEAK }
+                if (guard == null && internet && profile.network.blockIpv6 && ++round % IPV6_EVERY == 0) probe.waysOut().ipv6.let { if (it != null && it != name) return IPV6_LEAK }
                 continue
             }
             val line = news.getOrNull() ?: return ended(said, connected = tunnel != null)
@@ -168,10 +169,12 @@ class OpenConnectForWindows internal constructor(
                     return EngineEvent.Ended(EndReason.SYSTEM, "The server accepted your sign-in, but Windows couldn't set up the VPN ($text).")
                 }
                 "up" -> {
-                    val found = info(profile, text, guard) ?: return EngineEvent.Ended(EndReason.SYSTEM, "OpenConnect reported a connection, but Windows doesn't show it.")
-                    if (profile.network.allTraffic && profile.network.blockIpv6 && found.ipv6Bypasses) return IPV6_LEAK
+                    internet = text == "all"
+                    val found = info(internet, guard) ?: return EngineEvent.Ended(EndReason.SYSTEM, "OpenConnect reported a connection, but Windows doesn't show it.")
+                    if (internet && profile.network.blockIpv6 && found.ipv6Bypasses) return IPV6_LEAK
                     tunnel = found
-                    if (profile.network.allTraffic && !found.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
+                    if (internet && !found.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
+                    if (!internet && profile.network.allTraffic) emit(EngineEvent.Note(if (guard == null) OWN_NETWORKS else OWN_NETWORKS_ONLY))
                     emit(EngineEvent.Connected(found))
                 }
             }
@@ -179,13 +182,14 @@ class OpenConnectForWindows internal constructor(
     }
 
     /** Reads back from Windows what the connection really does. Addresses and routes can take a moment. */
-    private suspend fun info(profile: VpnProfile, name: String, guard: Guard?): TunnelInfo? {
+    private suspend fun info(internet: Boolean, guard: Guard?): TunnelInfo? {
+        val name = OpenConnectRequest.ADAPTER
         var best: TunnelInfo? = null
         repeat(ADDRESS_TRIES) {
             adapters().firstOrNull { it.device.name == name && it.device.addresses.any { a -> !a.startsWith("fe80:") } }?.let { adapter ->
                 val ways = probe.waysOut()
                 val found = TunnelInfo(name, adapter.device.addresses, ways.ipv4 == name, guard == null && ways.ipv6 != null && ways.ipv6 != name, dns = adapter.dns)
-                if (found.carriesInternet == profile.network.allTraffic && !found.ipv6Bypasses) return found
+                if (found.carriesInternet == internet && !found.ipv6Bypasses) return found
                 best = found
             }
             delay(PAUSE)
@@ -209,6 +213,8 @@ class OpenConnectForWindows internal constructor(
         private val TUNNEL_TIME = 60.seconds
         private val LOST = EngineEvent.Ended(EndReason.LOST, "The connection to the server was lost.")
         private val NO_TUNNEL = EngineEvent.Ended(EndReason.UNREACHABLE, "The server accepted your sign-in, but the VPN tunnel wasn't ready in time. If this happens again, restart your computer.")
+        private const val OWN_NETWORKS = "This VPN carries only its own networks. Everything else uses your normal connection."
+        private const val OWN_NETWORKS_ONLY = "This VPN carries only its own networks, and the kill switch blocks everything else. To use the internet too, turn the kill switch off in the profile."
         private val NO_SESSION = EngineEvent.Ended(EndReason.UNREACHABLE, "The server ended the session right after the sign-in.")
         private val IPV6_LEAK = EngineEvent.Ended(
             EndReason.CONFIGURATION,

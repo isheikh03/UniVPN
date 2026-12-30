@@ -22,11 +22,11 @@ internal object OpenConnectFiles {
 
 /**
  * The part of a company VPN that needs administrator rights. UniVPN starts itself a second time for it, and Windows asks the
- * user. This runs OpenConnect, gives the VPN's adapter its addresses, and ends with the connection. It takes one request from
+ * user the first time. This runs OpenConnect, gives the VPN's adapter its addresses, and ends with the connection. It takes one request from
  * the UniVPN that started it, over a local connection, and reports one line for each thing that happens:
  *
  *     say <text>       a line that OpenConnect wrote
- *     up <adapter>     the tunnel is there and Windows uses it
+ *     up all, up own   the tunnel is there and Windows uses it, for the internet too or only for the VPN's own networks
  *     lost, back       OpenConnect lost the server and tries again, or has found it
  *     failed <text>    Windows or a check refused something
  *     ended            OpenConnect has stopped
@@ -60,7 +60,7 @@ class OpenConnectHelper internal constructor(private val files: Path, private va
             while (process.isAlive && asked.isAlive) {
                 news(folder, "connect")?.let { offer ->
                     apply(offer["TUNIDX"]?.toIntOrNull() ?: throw IllegalArgumentException("adapter"), request.plan(offer))
-                    report("up ${OpenConnectRequest.ADAPTER}")
+                    report(if (request.carriesInternet(offer)) "up all" else "up own")
                 }
                 if (news(folder, "attempt-reconnect") != null) report("lost")
                 if (news(folder, "reconnect") != null) report("back")
@@ -88,7 +88,7 @@ class OpenConnectHelper internal constructor(private val files: Path, private va
 
     companion object {
         /** After it come the port where UniVPN waits, and its process number. */
-        const val OPTION = "--run-company-vpn"
+        val OPTION = Helper.COMPANY_VPN.option
         private const val WRONG_ARGUMENTS = 87
         private const val PAUSE = 100L
         private const val READ_REST = 1_000L
@@ -98,7 +98,7 @@ class OpenConnectHelper internal constructor(private val files: Path, private va
             val files = OpenConnectFiles.folder(launcher, computer) ?: return WRONG_ARGUMENTS
             val folder = Files.createTempDirectory(SystemFolder.temporary, "univpn")
             return try {
-                ElevatedPart.serve(arguments) { line -> OpenConnectHelper(files, AdapterSetup::apply, ChildProcesses::adopt, ::end).serve(line, folder) }
+                ElevatedPart.serve(arguments, launcher) { line -> OpenConnectHelper(files, AdapterSetup::apply, ChildProcesses::adopt, ::end).serve(line, folder) }
             } finally {
                 try {
                     Files.walk(folder).use { all -> all.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists) }

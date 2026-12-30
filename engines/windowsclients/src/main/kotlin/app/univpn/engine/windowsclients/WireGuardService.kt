@@ -96,7 +96,7 @@ class WireGuardService(private val launcher: Path?, private val folder: Path, pr
             val file = Path.of(config)
             require(arguments.size == 2 && file.isAbsolute && '"' !in config && file.fileName.toString() == tunnel(account) + SUFFIX)
             val program = checkNotNull(program(launcher, computer))
-            Services.create(SERVICE + tunnel(account), "WireGuard Tunnel: ${tunnel(account)}", command(program, file), account)
+            Services.create(SERVICE + tunnel(account), "WireGuard Tunnel: ${tunnel(account)}", command(program, file), account, ownIdentity = true)
             0
         } catch (e: WindowsException) {
             e.code
@@ -126,6 +126,6 @@ class WireGuardService(private val launcher: Path?, private val folder: Path, pr
         /** Every account of a computer has a tunnel of its own. */
         internal fun tunnel(account: String) = "UniVPN-" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(account.toByteArray()), 0, 4)
 
-        private fun currentAccount(): String = com.sun.security.auth.module.NTSystem().userSID
+        internal fun currentAccount(): String = com.sun.security.auth.module.NTSystem().userSID
     }
 }

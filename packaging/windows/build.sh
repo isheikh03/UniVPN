@@ -38,6 +38,9 @@ cp "$here/univpn.ico" "$here/univpn.wxs" "$here/package.sh" "$root/packaging/THI
 # Programs by others that UniVPN runs, so that users don't have to install them.
 "$here/programs.sh"
 cp -r "$root"/build/windows-programs/{wireguard,shadowsocks} "$work/"
+# UniVPN's own service, which remembers the permission for what needs administrator rights.
+"$here/service/build.sh"
+mkdir "$work/service"; cp "$root/build/windows-service/univpn-service.exe" "$work/service/"
 # The licence of OpenConnect wants its source next to the installer, so that is made here too. UNIVPN_OPENCONNECT=0 leaves both out.
 if [ "${UNIVPN_OPENCONNECT:-1}" = 1 ]; then
   [ -s "$root/build/windows-openconnect/openconnect.exe" ] || "$here/openconnect/build.sh"

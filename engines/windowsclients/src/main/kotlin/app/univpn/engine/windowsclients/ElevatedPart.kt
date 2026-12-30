@@ -1,8 +1,9 @@
 package app.univpn.engine.windowsclients
 
 import app.univpn.platform.windows.ChildProcesses
-import app.univpn.platform.windows.Elevation
+import app.univpn.platform.windows.ElevatedProgram
 import app.univpn.platform.windows.LocalPorts
+import app.univpn.platform.windows.OtherProcess
 import app.univpn.platform.windows.UserRegistry
 import app.univpn.platform.windows.WindowsException
 import java.io.IOException
@@ -11,14 +12,15 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 
 /**
- * A second copy of UniVPN that has administrator rights and does one kind of work. Windows asks the user before it starts.
+ * A second copy of UniVPN that has administrator rights and does one kind of work. Windows asks the user the first time ([HelperService]).
  * The two talk over a connection inside this computer, and each checks that the other end is the right program.
  */
-internal class ElevatedPart private constructor(val line: Socket, private val helper: Elevation.Elevated) {
+internal class ElevatedPart private constructor(val line: Socket, private val helper: ElevatedProgram) {
     /** Sends one line of text for each of [lines]. */
     fun send(lines: List<String>) = try {
         line.getOutputStream().apply { write((lines.joinToString("\n") + "\n").toByteArray()); flush() }
@@ -43,6 +45,9 @@ internal class ElevatedPart private constructor(val line: Socket, private val he
         private const val OWNER_TRIES = 20
         private const val OWNER_PAUSE = 100L
         private const val WRONG_ARGUMENTS = 87
+
+        /** `univpn-service.exe` adds it. */
+        private const val FROM_SERVICE = "service"
         private const val FAILED = 1
 
         /** True for a copy of UniVPN in the folder that takes an administrator to change. Others could have been replaced by any program. */
@@ -53,9 +58,9 @@ internal class ElevatedPart private constructor(val line: Socket, private val he
             false
         }
 
-        /** [option] says what it is for. Null when the user doesn't allow it. */
-        fun start(launcher: Path, option: String): ElevatedPart? = ServerSocket(0, 5, InetAddress.ofLiteral(LOCAL)).use { server ->
-            val helper = Elevation.start(launcher, listOf(option, "${server.localPort}", "${ProcessHandle.current().pid()}")) ?: return null
+        /** Null when the user doesn't allow it. */
+        fun start(launcher: Path, kind: Helper): ElevatedPart? = ServerSocket(0, 5, InetAddress.ofLiteral(LOCAL)).use { server ->
+            val helper = HelperService(launcher, kind).start(listOf("${server.localPort}", "${ProcessHandle.current().pid()}")) ?: return null
             try {
                 ElevatedPart(accept(server, helper), helper)
             } catch (e: IOException) {
@@ -65,15 +70,15 @@ internal class ElevatedPart private constructor(val line: Socket, private val he
         }
 
         /** Any program can connect to a port of this computer. Only the one that was just started gets an answer. */
-        private fun accept(server: ServerSocket, helper: Elevation.Elevated): Socket {
+        private fun accept(server: ServerSocket, helper: ElevatedProgram): Socket {
             server.soTimeout = 500
             val end = System.nanoTime() + PATIENCE
             while (System.nanoTime() < end) {
                 val line = try { server.accept() } catch (_: SocketTimeoutException) { null }
                 if (line != null) {
                     val other = LocalPorts.client(line.port, server.localPort)
-                    // The program file starts Java in a second process.
-                    if (other != null && (other == helper.pid || ChildProcesses.parent(other) == helper.pid)) return line
+                    // A service starts the program file, and that starts Java in another process.
+                    if (other != null && generateSequence(other, ChildProcesses::parent).take(3).any { it == helper.pid }) return line
                     line.close()
                 }
                 if (!helper.isAlive) throw IOException("The part with administrator rights ended with ${helper.result(0)}")
@@ -82,10 +87,13 @@ internal class ElevatedPart private constructor(val line: Socket, private val he
         }
 
         /** The other end, in the copy with the rights. [arguments] are those that [start] gave it. The result is that of the program. */
-        fun serve(arguments: List<String>, work: (Socket) -> Unit): Int {
+        fun serve(arguments: List<String>, launcher: Path?, work: (Socket) -> Unit): Int {
             val port = arguments.getOrNull(0)?.toIntOrNull()?.takeIf { it in 1..65_535 }
             val owner = arguments.getOrNull(1)?.toLongOrNull()
-            if (arguments.size != 2 || port == null || owner == null) return WRONG_ARGUMENTS
+            val asked = arguments.size == 2
+            if (!asked && (arguments.size != 3 || arguments[2] != FROM_SERVICE) || port == null || owner == null) return WRONG_ARGUMENTS
+            // Nobody was asked this time, so no other program of the user may give the orders.
+            if (!asked && !isUniVpn(OtherProcess.program(owner), launcher)) return WRONG_ARGUMENTS
             return try {
                 Socket().use { line ->
                     line.connect(InetSocketAddress(InetAddress.ofLiteral(LOCAL), port), CONNECT_MILLIS)
@@ -98,6 +106,12 @@ internal class ElevatedPart private constructor(val line: Socket, private val he
             } catch (e: WindowsException) {
                 e.code
             }
+        }
+
+        private fun isUniVpn(program: Path?, launcher: Path?): Boolean = try {
+            program != null && launcher != null && Files.isSameFile(program, launcher)
+        } catch (_: IOException) {
+            false
         }
 
         /** The other end stops listening once they are connected, so only the connection itself says whose it is. */

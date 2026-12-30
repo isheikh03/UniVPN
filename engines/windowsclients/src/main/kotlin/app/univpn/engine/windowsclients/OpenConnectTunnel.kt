@@ -15,6 +15,9 @@ internal interface OpenConnectTunnel {
     /** The program, which needs no such rights for signing in. */
     val program: Path?
 
+    /** Windows won't ask the user again. */
+    val isAllowed: Boolean
+
     /** Null when the user doesn't allow it. */
     fun start(request: OpenConnectRequest): RunningOpenConnect?
 }
@@ -30,12 +33,14 @@ internal class ElevatedOpenConnect(private val launcher: Path?, private val comp
     private val folder by lazy { OpenConnectFiles.folder(launcher, computer) }
     override val program: Path? get() = folder?.resolve("openconnect.exe")
 
+    override val isAllowed: Boolean get() = launcher != null && HelperService(launcher, Helper.COMPANY_VPN).isReady
+
     override fun availability(): EngineAvailability =
         if (folder != null) EngineAvailability.Available(null)
         else EngineAvailability.Missing("OpenConnect isn't part of this copy of UniVPN", "Install a version of UniVPN for Windows that contains it. Until then you can save this VPN, but not connect it.")
 
     override fun start(request: OpenConnectRequest): RunningOpenConnect? {
-        val part = ElevatedPart.start(checkNotNull(launcher), OpenConnectHelper.OPTION) ?: return null
+        val part = ElevatedPart.start(checkNotNull(launcher), Helper.COMPANY_VPN) ?: return null
         part.send(request.lines())
         return Running(part)
     }

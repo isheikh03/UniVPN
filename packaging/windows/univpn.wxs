@@ -24,7 +24,12 @@
          starts it, so it runs as the user who is signed in and not with the rights of the installer. If that fails, the installation still counts. -->
     <CustomAction Id="FindExplorer" Property="EXPLORER" Value="[WindowsFolder]explorer.exe"/>
     <CustomAction Id="OpenUniVPN" Property="EXPLORER" ExeCommand="&quot;[INSTALLDIR]UniVPN.exe&quot;" Execute="immediate" Impersonate="yes" Return="asyncNoWait"/>
+    <!-- UniVPN adds services after an administrator's permission. They go away with it, but stay when a new version replaces the old one. -->
+    <CustomAction Id="FindService" Property="SERVICE" Value="[INSTALLDIR]service\univpn-service.exe"/>
+    <CustomAction Id="RemoveServices" Property="SERVICE" ExeCommand="remove" Execute="deferred" Impersonate="no" Return="ignore"/>
     <InstallExecuteSequence>
+      <Custom Action="FindService" Sequence="1510">REMOVE = "ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+      <Custom Action="RemoveServices" Sequence="1520">REMOVE = "ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
       <Custom Action="FindExplorer" Sequence="6610">NOT Installed AND UILevel = 5</Custom>
       <Custom Action="OpenUniVPN" Sequence="6620">NOT Installed AND UILevel = 5</Custom>
     </InstallExecuteSequence>

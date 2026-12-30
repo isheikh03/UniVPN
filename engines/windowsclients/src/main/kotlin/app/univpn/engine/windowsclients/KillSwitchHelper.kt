@@ -158,13 +158,13 @@ class KillSwitchHelper internal constructor(private val filters: Filters, privat
 
     companion object {
         /** After it come the port where UniVPN waits, and its process number. */
-        const val OPTION = "--run-kill-switch"
+        val OPTION = Helper.KILL_SWITCH.option
         private const val WRONG_ARGUMENTS = 87
         private const val PAUSE = 2_000L
 
         fun run(arguments: List<String>, launcher: Path?, computer: UserRegistry = WindowsRegistry.COMPUTER): Int =
             if (!ElevatedPart.isInstalled(launcher, computer)) WRONG_ARGUMENTS
-            else ElevatedPart.serve(arguments) { KillSwitchHelper(WindowsFilters(), Adapters::read, ::mayPass).serve(it) }
+            else ElevatedPart.serve(arguments, launcher) { KillSwitchHelper(WindowsFilters(), Adapters::read, ::mayPass).serve(it) }
 
         /** Never a real network card, or whatever else has the way to the internet. That would open what is meant to be closed. */
         private fun mayPass(adapter: Long): Boolean {

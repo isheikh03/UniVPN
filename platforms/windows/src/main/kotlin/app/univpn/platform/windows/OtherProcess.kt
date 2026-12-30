@@ -5,6 +5,7 @@ import app.univpn.platform.windows.WinFunction.Companion.POINTER
 import java.lang.foreign.Arena
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout
+import java.nio.file.Path
 
 /**
  * A program that a service of Windows started for the user. Such a service can allow the user less than Java asks for, as
@@ -36,6 +37,21 @@ class OtherProcess private constructor(private val handle: MemorySegment) : Auto
             throw WindowsException("Opening a program", answer.lastError)
         }
 
+        /** The program file of a process, or null when it has ended or this account may not know. */
+        fun program(pid: Long): Path? = Arena.ofConfined().use { arena ->
+            val process = OPEN(QUERY_LIMITED_INFORMATION, 0, pid.toInt()).pointer
+            if (process.address() == 0L) return null
+            try {
+                val text = arena.allocate(LONGEST_PATH * 2L, 2)
+                val size = arena.allocate(INT).also { it.set(INT, 0, LONGEST_PATH) }
+                if (IMAGE(process, 0, text, size).value == 0) null else Path.of(text.getString(0, Charsets.UTF_16LE))
+            } finally {
+                CLOSE(process)
+            }
+        }
+
+        private const val QUERY_LIMITED_INFORMATION = 0x1000
+        private const val LONGEST_PATH = 32_767
         private const val TERMINATE = 0x1
         private const val QUERY_INFORMATION = 0x400
         private const val SYNCHRONIZE = 0x100000
@@ -43,6 +59,7 @@ class OtherProcess private constructor(private val handle: MemorySegment) : Auto
         private const val NO_SUCH_PROCESS = 87
         private const val TIME = 8L
         private val OPEN = WinFunction("kernel32", "OpenProcess", POINTER, INT, INT, INT)
+        private val IMAGE = WinFunction("kernel32", "QueryFullProcessImageNameW", INT, POINTER, INT, POINTER, POINTER)
         private val WAIT = WinFunction("kernel32", "WaitForSingleObject", INT, POINTER, INT)
         private val TIMES = WinFunction("kernel32", "GetProcessTimes", INT, POINTER, POINTER, POINTER, POINTER, POINTER)
         private val END = WinFunction("kernel32", "TerminateProcess", INT, POINTER, INT)

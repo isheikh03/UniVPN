@@ -95,8 +95,17 @@ In progress. `HostSystem.kt` chooses the parts for each system, and nothing else
 | Trusted certificates | The stores of Windows |
 | Engines | See [the engines](VPN_ENGINE_INTEGRATION.md#windows) |
 | Helper programs | They are put into a job, so Windows ends them when UniVPN ends, also after a crash |
-| Administrator rights | Asked for once, to set up WireGuard: UniVPN starts itself with these rights, adds one service and ends. For AnyConnect and Fortinet asked for at each connection: a second copy of UniVPN runs OpenConnect and ends with it. For the kill switch, see [below](#kill-switch-on-windows) |
+| Administrator rights | Asked for once to set up WireGuard, and once for AnyConnect, Fortinet and the kill switch together: UniVPN starts itself with these rights, adds services and ends. See [below](#remembered-permission-on-windows) |
 | Proxy setting | `InternetSetOption` of WinINet, which Windows' own settings page uses too. The previous values are written down first. A second copy of UniVPN waits until the first one ends, also in a crash, and puts them back. After a power failure, a `RunOnce` entry does it at the next sign-in. A change that the user made meanwhile stays |
+
+### Remembered permission on Windows
+
+`HelperService` adds two services for the account that asked, one for company VPNs and one for the kill switch. Their rights let this account start and stop them, but not change them. Each runs `univpn-service.exe`, a small program in C (`packaging/windows/service`), because Windows expects answers from a service that a normal program doesn't give. It starts `UniVPN.exe` from its own installation with one fixed option, the port where the user's UniVPN waits, and that UniVPN's process number. Then both ends check each other:
+
+- The user's UniVPN talks only to a process that this service has started.
+- The helper talks only to the process with that number, and only if its program file is the installed `UniVPN.exe`.
+
+The services never start by themselves, and end with the connection or with UniVPN. The uninstaller removes them, and an update keeps them. Without the program, for example in an installer made with Gradle on Windows, or if Windows refuses the services, UniVPN asks each time.
 
 ### Kill switch on Windows
 
@@ -111,7 +120,7 @@ In progress. `HostSystem.kt` chooses the parts for each system, and nothing else
 | Allowed | "Keep outside the VPN", getting an address (DHCP), and the local network |
 | **Blocked** | Everything else, in both directions, IPv4 and IPv6, also from virtual machines behind this computer |
 
-- **Rights:** a second copy of UniVPN sets the filters. Windows asks once each time UniVPN is started, when a kill switch is first needed. This copy takes only three orders: block, let this adapter through, open. It lets no real network card through.
+- **Rights:** a second copy of UniVPN sets the filters. Windows asks [once](#remembered-permission-on-windows). This copy takes only three orders: block, let this adapter through, open. It lets no real network card through.
 - **Check:** UniVPN connects only after every filter is accepted and a test packet from UniVPN itself is refused. The packet goes to an address that is reserved for documentation. Every two seconds the second copy checks that the filters still exist.
 - **After a crash:** the filters stay, because they belong to no program. A key in the registry that Windows keeps only in memory says that they are there, so the next UniVPN finds them.
 - **Local network:** the second copy follows changes, for example to another Wi-Fi network.

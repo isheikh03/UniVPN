@@ -34,6 +34,16 @@ internal class OpenConnectRequest(
         "include=${include.joinToString(" ")}", "exclude=${exclude.joinToString(" ")}", "dns=${dns.joinToString(" ")}", END,
     )
 
+    /**
+     * Whether the internet goes through the VPN. The server has the last word, as on Linux: when it names only networks of its
+     * own, it takes nothing else, and everything that is sent there anyway is lost. With a netmask of 0 it takes everything.
+     */
+    fun carriesInternet(offer: Map<String, String>): Boolean =
+        if (offer["INTERNAL_IP4_ADDRESS"] != null) all(offered(offer, "CISCO_SPLIT_INC"), offer["INTERNAL_IP4_NETMASKLEN"])
+        else all(offered(offer, "CISCO_IPV6_SPLIT_INC"), offer["INTERNAL_IP6_NETMASK"]?.substringAfter('/'))
+
+    private fun all(networks: List<String>, bits: String?) = allTraffic && (networks.isEmpty() || bits == "0" || networks.any { it.endsWith("/0") })
+
     /** What the adapter gets, from what the server offered and the user wants. Throws [IllegalArgumentException] for an offer that makes no sense. */
     fun plan(offer: Map<String, String>): AdapterPlan {
         val ipv4 = offer["INTERNAL_IP4_ADDRESS"]?.also { require(isAddress(it) && ':' !in it) { "address" } }
@@ -43,10 +53,16 @@ internal class OpenConnectRequest(
         require(isAddress(server)) { "server" }
         val offeredDns = words(offer["INTERNAL_IP4_DNS"]).filter(::isAddress)
 
-        val networks = if (allTraffic) listOfNotNull("0.0.0.0/0".takeIf { ipv4 != null }, "::/0".takeIf { ipv6 != null || stopIpv6 })
-        else listOfNotNull(ipv4?.let { "$it/${offer["INTERNAL_IP4_NETMASKLEN"] ?: "32"}" }, offer["INTERNAL_IP6_NETMASK"]?.takeIf { '/' in it }) +
-            offered(offer, "CISCO_SPLIT_INC") + offered(offer, "CISCO_IPV6_SPLIT_INC") + include + (if (dns.isEmpty()) offeredDns.map(::single) else emptyList())
-        val usable = networks.filter { isNetwork(it) && (allTraffic || !it.endsWith("/0")) && (if (':' in it) ipv6 != null || allTraffic else ipv4 != null) }
+        val own4 = offered(offer, "CISCO_SPLIT_INC")
+        val own6 = offered(offer, "CISCO_IPV6_SPLIT_INC")
+        val mask6 = offer["INTERNAL_IP6_NETMASK"]?.takeIf { '/' in it }
+        val some = (listOfNotNull(ipv4?.let { "$it/${offer["INTERNAL_IP4_NETMASKLEN"] ?: "32"}" }, mask6) + own4 + own6 + include + (if (dns.isEmpty()) offeredDns.map(::single) else emptyList()))
+            .filter { isNetwork(it) && !it.endsWith("/0") && (if (':' in it) ipv6 else ipv4) != null }
+        val usable = some + listOfNotNull(
+            "0.0.0.0/0".takeIf { ipv4 != null && all(own4, offer["INTERNAL_IP4_NETMASKLEN"]) },
+            // Without the internet in the tunnel there is no reason to stop IPv6.
+            "::/0".takeIf { if (ipv6 != null) all(own6, mask6?.substringAfter('/')) else stopIpv6 && carriesInternet(offer) },
+        )
         // The way to the server itself must not lead into the tunnel. Left out here, it needs no route on another adapter.
         val out = (exclude + single(server)).map(Block::of)
         val blocks = usable.map(Block::of).flatMap { if (it.bits == 0) it.halves() else listOf(it) }
