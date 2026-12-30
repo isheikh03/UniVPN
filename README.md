@@ -20,7 +20,7 @@ For 64-bit computers (x86-64), and for Macs with macOS 12 or newer. Java is incl
 | Mac with Apple's processor, M1 or newer (first version) | [UniVPN-0.15.3-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.3-mac-arm64.zip) |
 | Mac with an Intel processor (first version) | [UniVPN-0.15.3-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.3-mac-x64.zip) |
 
-[How to install](docs/INSTALLATION.md) · [All versions](docs/VERSIONS.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
+[How to install](docs/INSTALLATION.md) · [Older versions](docs/VERSIONS.md) · [Checksums](https://github.com/isheikh03/UniVPN/raw/downloads/SHA256SUMS)
 
 > **Windows is an early version.** OpenVPN, WireGuard, IKEv2, L2TP, SSTP, SSH tunnels and Shadowsocks connected on a test computer with Windows, to servers made for the tests. Only OpenVPN needs [one more program](docs/INSTALLATION.md#what-the-vpn-types-need-on-windows). WireGuard, Shadowsocks and OpenConnect are included. AnyConnect, Fortinet, the kill switch and the proxy setting are new and not tested on Windows. IPsec with a group name can be saved, but not connected yet. The installer isn't signed, so Windows shows a warning. The [source code of OpenConnect](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.15.3-openconnect-source.zip) and its libraries is there for everyone who wants it.
 

@@ -1,6 +1,6 @@
-# All versions
+# Versions
 
-Every version of UniVPN that was published, with its files. **Take the newest one** unless you have a reason not to: older versions have faults that were corrected later, and get no updates. The [installation guide](INSTALLATION.md) says how to install each file, and the [README](../README.md#download) what works on which system.
+The versions of UniVPN since 0.14.0, with their files. **Take the newest one** unless you have a reason not to: older versions have faults that were corrected later, and get no updates. The [installation guide](INSTALLATION.md) says how to install each file, and the [README](../README.md#download) what works on which system.
 
 Each version has its own checksums. Compare them before you install a file.
 
@@ -15,7 +15,7 @@ Your profiles and saved passwords stay, because all versions so far store them t
 | Windows | Remove UniVPN in **Settings > Apps** first, as the installer doesn't replace a newer version. Then install the older one |
 | AppImage, macOS | Close UniVPN and use the older file instead |
 
-Going back from 0.15.3 to 0.13.3 was tested on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
+Going back from 0.15.3 was tested with 0.13.3, a version before these, on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
 
 ## 0.15.3 (newest)
 
@@ -97,7 +97,7 @@ Going back from 0.15.3 to 0.13.3 was tested on Ubuntu 24.04 and Fedora, and in W
 
 ## 0.14.0
 
-2026-12-29. Windows: OpenVPN, WireGuard, Shadowsocks, AnyConnect, Fortinet, a kill switch and the proxy setting. The packages are about half as large.
+2026-12-29. Windows: OpenVPN, WireGuard, Shadowsocks, AnyConnect, Fortinet, a kill switch and the proxy setting. The packages are about half as large as before.
 
 | System | Download | Size |
 |---|---|---|
@@ -107,16 +107,3 @@ Going back from 0.15.3 to 0.13.3 was tested on Ubuntu 24.04 and Fedora, and in W
 | Windows | [UniVPN-0.14.0.msi](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/UniVPN-0.14.0.msi) | 60 MB |
 
 [Checksums](https://github.com/isheikh03/UniVPN/raw/074b875d2bb02cd85769e7282f606ad84e977490/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/8d58e1c384a4cfd1dab40322dc124243ef5042ef)
-
-## 0.13.3
-
-2026-12-29. The first version for download: complete for Linux, and an early one for Windows.
-
-| System | Download | Size |
-|---|---|---|
-| Debian, Ubuntu | [univpn_0.13.3_amd64.deb](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/univpn_0.13.3_amd64.deb) | 81 MB |
-| Fedora, Red Hat family, openSUSE | [univpn-0.13.3-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/univpn-0.13.3-1.x86_64.rpm) | 83 MB |
-| Other Linux systems | [UniVPN-0.13.3-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/UniVPN-0.13.3-x86_64.AppImage) | 90 MB |
-| Windows | [UniVPN-0.13.3.msi](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/UniVPN-0.13.3.msi) | 92 MB |
-
-[Checksums](https://github.com/isheikh03/UniVPN/raw/48f5df834bc29ce2faa00be7cb63f0e97d68a655/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/509252dcf949b3fcd7d997318d15fdb666e4f150)
