@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the Windows installer on Linux, into build/packages. Needs Docker, and downloads the Java for Windows the first time.
+# Builds the Windows installer on Linux, as .msi and .exe, into build/packages. Needs Docker, and downloads the Java for Windows the first time.
 # UNIVPN_PACKAGES=<full path> chooses another folder, so that a trial build leaves the published files alone.
 # On Windows itself, `gradlew :app:packageMsi` makes one too.
 set -eu
@@ -50,3 +50,4 @@ cd "$out"
 # Next to the Linux packages in the list, if packaging/linux/build.sh made one.
 { grep -v '\.msi$' SHA256SUMS 2>/dev/null || true; sha256sum "UniVPN-$version.msi"; } > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS
 tail -1 SHA256SUMS
+UNIVPN_PACKAGES="$out" "$here/setup.sh"

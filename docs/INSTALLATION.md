@@ -27,9 +27,9 @@ gpg --verify SHA256SUMS.asc && sha256sum --check --ignore-missing SHA256SUMS
 
 This is an early version. The [README](../README.md#download) says what works.
 
-1. Open `UniVPN-0.15.1.msi`. Windows asks for administrator rights, because UniVPN is installed for all users.
-2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.15.1.msi` in PowerShell must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
-3. UniVPN opens by itself when the installation is done. Later, start it from the Start menu. With `msiexec /qn` or `/passive`, nothing opens.
+1. Open `UniVPN-0.15.1-setup.exe` or `UniVPN-0.15.1.msi`. Both install the same program, and each can update what the other installed. Windows asks for administrator rights, because UniVPN is installed for all users.
+2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.15.1-setup.exe` in PowerShell, or the same with the `.msi`, must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
+3. UniVPN opens by itself when the installation is done. Later, start it from the Start menu. For an installation without windows, run `UniVPN-0.15.1-setup.exe /S` or `msiexec /i UniVPN-0.15.1.msi /qn` as administrator. Then nothing opens.
 
 A newer version replaces the old one and keeps your profiles. To remove UniVPN, use **Settings > Apps**. Your data stays in `%LOCALAPPDATA%\UniVPN`, and saved passwords in the Windows Credential Manager. To remove those too, choose **Settings > Saved credentials > Remove all** in UniVPN before you uninstall it.
 
@@ -42,7 +42,7 @@ UniVPN tells you when a program is missing. Get each one only from its own websi
 | OpenVPN | "OpenVPN Community" from [openvpn.net/community](https://openvpn.net/community/). An account without administrator rights must be in the group "OpenVPN Administrators" |
 | WireGuard | WireGuard for Windows from [wireguard.com/install](https://www.wireguard.com/install/). At the first connection, Windows asks once for an administrator's permission |
 | Shadowsocks | The file ending in `x86_64-pc-windows-msvc.zip` from [shadowsocks-rust](https://github.com/shadowsocks/shadowsocks-rust/releases). Copy `sslocal.exe` from it into `%LOCALAPPDATA%\UniVPN\programs` |
-| Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. `UniVPN-0.15.1.msi` doesn't. Windows asks for an administrator's permission each time you connect |
+| Cisco AnyConnect, Fortinet | Nothing, if your installer contains OpenConnect. The published ones don't. Windows asks for an administrator's permission each time you connect |
 | IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
 
 The kill switch needs an administrator's permission once each time you start UniVPN. It is new and hasn't been tested on Windows.
