@@ -123,7 +123,7 @@ Not there yet: IPsec with a group. Add VPN marks the types that can't connect.
 
 The kill switch, the proxy setting, AnyConnect and Fortinet are written, but **nothing of them has run on Windows yet**.
 
-The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows.
+The installer puts UniVPN in Program Files, so only administrators can change it. `packaging/windows/test.ps1` tries the installer, and `.github/workflows/windows.yml` runs everything on a real Windows, when somebody starts it by hand on GitHub.
 
 ## macOS
 
@@ -167,7 +167,7 @@ What a VPN changes, and how it goes away:
 
 IPv6 that a VPN doesn't carry is sent into the tunnel as well, where it ends.
 
-`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` builds and tests all of it on GitHub's Macs. `packaging/macos/vpn-lab.sh` connects real WireGuard and OpenVPN servers there.
+`packaging/macos/build.sh` puts `UniVPN.app` together on Linux, from Java's own parts for macOS, and signs it without a name. The signature allows only what Java needs. It leaves out what would let other programs put code into UniVPN and read its passwords. `packaging/macos/dmg.sh` makes disk images, which only works on a Mac. `.github/workflows/macos.yml` builds and tests all of it on GitHub's Macs, when somebody starts it by hand. `packaging/macos/vpn-lab.sh` connects real WireGuard and OpenVPN servers there.
 
 ## System proxy
 

@@ -1,9 +1,10 @@
 # Builds UniVPN.app on Linux, then tests UniVPN on a real Mac, tries the program and makes the .dmg.
 name: macOS
 
+# Turned off: it only runs when somebody starts it by hand, on GitHub under Actions. To run it after each push again, add
+#   push:
+#     branches: [macos]
 on:
-  push:
-    branches: [macos]
   workflow_dispatch:
 
 permissions:

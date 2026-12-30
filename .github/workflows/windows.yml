@@ -1,9 +1,10 @@
 # Tests UniVPN on a real Windows, builds the installer and tries that too.
 name: Windows
 
+# Turned off: it only runs when somebody starts it by hand, on GitHub under Actions. To run it after each push again, add
+#   push:
+#     branches: [windows, main]
 on:
-  push:
-    branches: [windows, main]
   workflow_dispatch:
 
 permissions:
