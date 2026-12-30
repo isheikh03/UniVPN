@@ -21,6 +21,7 @@ import app.univpn.engine.collect
 import app.univpn.platform.PlatformProbe
 import app.univpn.platform.RuntimeFiles
 import app.univpn.platform.windows.Adapter
+import app.univpn.platform.windows.WindowsException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -109,7 +110,7 @@ class OpenVpnForWindows(
             // Company profiles are too long for the service, so only the keys go this way, and the rest is in the file.
             val openVpn = program.start(folder, listOf("--config", "stdin"), OpenVpnSyntax.join(listOf("config", "${folder.relativize(settings)}")) + "\n" + secrets)
             running = openVpn
-            remember(openVpn.pid)
+            Files.writeString(record, "${openVpn.pid} ${openVpn.started}")
             val line = open(openVpn, port, password)
             control = line
             if (line == null) {
@@ -138,12 +139,18 @@ class OpenVpnForWindows(
         return null
     }
 
-    /** What OpenVPN wrote before its control line was open. Usually it didn't like a line of the file. */
+    /** What OpenVPN wrote when it ended without a reason on its control line. Usually it didn't like a line of the file. */
     private fun notStarted(file: Path): EngineEvent.Ended {
         val lines = try { Files.readAllLines(file, Charsets.ISO_8859_1) } catch (_: IOException) { emptyList() }
         lines.firstNotNullOfOrNull(OpenVpnSession::explain)?.let { return it }
-        log.warn("OpenVPN stopped at once, after {} lines in its log", lines.size)
-        return EngineEvent.Ended(EndReason.SYSTEM, "OpenVPN stopped right after its start. Install the newest version of OpenVPN Community and try again.")
+        val words = lines.filter(String::isNotBlank).mapNotNull(OpenVpnSession::withoutSecrets).takeLast(LAST_WORDS)
+        log.warn("OpenVPN gave no reason that UniVPN knows. The end of its log:\n{}", words.joinToString("\n").ifEmpty { "(empty)" })
+        val hint = words.lastOrNull { TROUBLE.containsMatchIn(it) }
+        return EngineEvent.Ended(
+            EndReason.SYSTEM,
+            if (hint != null) "OpenVPN stopped right after its start: ${hint.take(200)}"
+            else "OpenVPN stopped right after its start, without a reason. Install the newest version of OpenVPN Community and try again. The logs have the details.",
+        )
     }
 
     private suspend fun stop(running: RunningOpenVpn, asked: Boolean) {
@@ -157,28 +164,22 @@ class OpenVpnForWindows(
         Files.deleteIfExists(record)
     }
 
-    /** So that the next start can end an OpenVPN that a crash left behind. */
-    private fun remember(pid: Long) {
-        val started = ProcessHandle.of(pid).flatMap { it.info().startInstant() }.map { it.toEpochMilli() }.orElse(0)
-        Files.writeString(record, "$pid $started")
-    }
-
+    /** Ends an OpenVPN that a crash left behind. */
     override suspend fun cleanUp() = withContext(Dispatchers.IO) {
         try {
             RuntimeFiles(folder).removeLeftovers()
             if (Files.notExists(record)) return@withContext
             val (pid, started) = Files.readString(record).trim().split(' ').map(String::toLong)
-            // Windows gives the numbers of ended processes to new ones, so the time has to match too.
-            val left = ProcessHandle.of(pid).filter { it.info().startInstant().map { t -> t.toEpochMilli() }.orElse(-1) == started }
-            if (left.isPresent) {
-                log.warn("Ending an OpenVPN of an earlier session")
-                left.get().destroyForcibly()
-            }
+            if (program.end(pid, started)) log.warn("Ended an OpenVPN of an earlier session")
             Files.deleteIfExists(record)
             Unit
         } catch (e: IOException) {
             log.warn("Could not clean up after OpenVPN: {}", e.javaClass.simpleName)
         } catch (_: RuntimeException) {
+            // Not a record that this version writes.
+            Files.deleteIfExists(record)
+        } catch (e: WindowsException) {
+            log.warn("An OpenVPN of an earlier session can't be ended: {}", e.message)
             Files.deleteIfExists(record)
         }
     }
@@ -187,5 +188,7 @@ class OpenVpnForWindows(
         const val START_TRIES = 60
         const val STOP_TRIES = 30
         const val START_PAUSE = 200L
+        const val LAST_WORDS = 30
+        val TROUBLE = Regex("error|cannot|can't|could not|fail|denied", RegexOption.IGNORE_CASE)
     }
 }

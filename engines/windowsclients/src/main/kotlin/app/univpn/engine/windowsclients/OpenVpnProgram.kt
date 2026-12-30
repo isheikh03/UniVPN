@@ -3,7 +3,9 @@ package app.univpn.engine.windowsclients
 import app.univpn.engine.EngineAvailability
 import app.univpn.platform.windows.Elevation
 import app.univpn.platform.windows.LocalPorts
+import app.univpn.platform.windows.OtherProcess
 import app.univpn.platform.windows.UserRegistry
+import app.univpn.platform.windows.WindowsException
 import app.univpn.platform.windows.WindowsRegistry
 import org.slf4j.LoggerFactory
 import java.io.FileNotFoundException
@@ -18,11 +20,14 @@ import java.util.concurrent.TimeUnit
 /** An OpenVPN that runs. */
 interface RunningOpenVpn : AutoCloseable {
     val pid: Long
-    val isAlive: Boolean get() = ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)
+
+    /** Tells this process from a later one with the same number. */
+    val started: Long
+    val isAlive: Boolean
 
     /** Whether this process, and no other program, listens at the port. */
     fun listensAt(port: Int): Boolean
-    fun kill() { ProcessHandle.of(pid).ifPresent(ProcessHandle::destroyForcibly) }
+    fun kill()
 
     /** Call this when the process has ended. Returns once everything that was changed for it is put back. */
     override fun close()
@@ -34,6 +39,9 @@ interface OpenVpnProgram {
 
     /** [input] is what OpenVPN reads from its standard input. */
     fun start(folder: Path, options: List<String>, input: String): RunningOpenVpn
+
+    /** Ends an OpenVPN of an earlier UniVPN. False if it is gone already. */
+    fun end(pid: Long, started: Long): Boolean
 }
 
 /** [message] can be shown to the user. */
@@ -67,6 +75,13 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
         }
     }
 
+    override fun end(pid: Long, started: Long): Boolean = OtherProcess.open(pid)?.use {
+        // Windows gives the numbers of ended processes to new ones, so the time has to match too.
+        val same = it.isAlive && it.started == started
+        if (same) it.kill()
+        same
+    } ?: false
+
     private fun request(folder: Path, options: List<String>, input: String): RunningOpenVpn {
         val connection = RandomAccessFile(pipe, "rw")
         try {
@@ -95,6 +110,15 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
      */
     internal class Running(private val connection: RandomAccessFile, override val pid: Long) : RunningOpenVpn {
         private val finished = CountDownLatch(1)
+        // Not Java's way: the service doesn't allow the user what Java asks for, so for Java this process never runs.
+        private val process: OtherProcess? = try { OtherProcess.open(pid) } catch (e: WindowsException) {
+            log.warn("OpenVPN can't be watched directly: {}", e.message)
+            null
+        }
+        override val started = process?.started ?: 0
+
+        /** Without the process itself, the service still tells when it has ended, only a little later. */
+        override val isAlive: Boolean get() = finished.count > 0 && process?.isAlive != false
 
         init {
             Thread.ofPlatform().daemon().name("openvpn-service").start {
@@ -111,12 +135,15 @@ class OpenVpnService(private val computer: UserRegistry = WindowsRegistry.COMPUT
         }
 
         override fun listensAt(port: Int) = LocalPorts.listener(port) == pid
+        override fun kill() = try { process?.kill() ?: Unit } catch (e: WindowsException) { log.warn("OpenVPN can't be ended: {}", e.message) }
         override fun close() {
-            if (!finished.await(TIDY_UP, TimeUnit.SECONDS)) LoggerFactory.getLogger(OpenVpnService::class.java).warn("OpenVPN's service is still tidying up")
+            if (!finished.await(TIDY_UP, TimeUnit.SECONDS)) log.warn("OpenVPN's service is still tidying up")
+            process?.close()
         }
     }
 
     internal companion object {
+        private val log = LoggerFactory.getLogger(OpenVpnService::class.java)
         private const val KEY = "SOFTWARE\\OpenVPN"
 
         /** The answer has three lines: an error number, then the process number or where it failed, then a text. */

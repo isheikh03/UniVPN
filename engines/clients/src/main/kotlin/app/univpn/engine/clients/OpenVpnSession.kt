@@ -65,9 +65,9 @@ open class OpenVpnSession(
             message.startsWith(">STATE:") -> "State: " + message.split(',').getOrElse(1) { return }
             else -> return
         }
-        if (PRIVATE.any(text::contains)) return
+        val known = withoutSecrets(text) ?: return
         if (words.size == LAST_WORDS) words.removeFirst()
-        words += text.take(300)
+        words += known
     }
 
     /** Null as long as the session goes on. */
@@ -192,6 +192,9 @@ open class OpenVpnSession(
 
         private fun base64(text: String) = Base64.getEncoder().encodeToString(text.toByteArray())
 
+        /** A line of OpenVPN's log for UniVPN's own, or null if it doesn't belong there. */
+        fun withoutSecrets(line: String): String? = line.take(300).takeIf { PRIVATE.none(line::contains) }
+
         /** What a line of OpenVPN's log means for the user, if it says why the connection fails. */
         fun explain(line: String): EngineEvent.Ended? = when {
             "VERIFY ERROR" in line || "certificate verify failed" in line || "VERIFY KU ERROR" in line || "VERIFY EKU ERROR" in line || "VERIFY X509NAME ERROR" in line ->
@@ -200,7 +203,7 @@ open class OpenVpnSession(
             "Options error:" in line -> EngineEvent.Ended(EndReason.CONFIGURATION, "OpenVPN doesn't accept this file: ${line.substringAfter("Options error:").trim().take(160)}")
             "adapters on this system are currently in use" in line || "There are no TAP-Windows" in line || "Failed to create" in line && "adapter" in line ->
                 EngineEvent.Ended(EndReason.SYSTEM, "OpenVPN has no free network adapter. Close other OpenVPN programs, or install OpenVPN again.")
-            "cannot load inline certificate" in line || "Cannot load private key" in line || "private key does not match" in line ->
+            "annot load inline certificate" in line || "Cannot load certificate" in line || "Cannot load private key" in line || "private key does not match" in line ->
                 EngineEvent.Ended(EndReason.CONFIGURATION, "The certificate and the private key of this profile don't work together. Import the file again.")
             else -> null
         }

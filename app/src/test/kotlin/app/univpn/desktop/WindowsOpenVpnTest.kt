@@ -30,15 +30,19 @@ import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.net.DatagramSocket
+import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.KeyStore
 import java.time.Instant
+import java.util.Base64
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -63,11 +67,11 @@ class WindowsOpenVpnTest {
 
     @BeforeTest
     fun start() {
-        keytool("-genkeypair", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=server", "-validity", "2", "-ext", "ku=digitalSignature,keyCertSign", "-ext", "bc=ca:true")
+        keytool("-genkeypair", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=server", "-validity", "2", "-ext", "ku=digitalSignature,keyCertSign", "-ext", "bc=ca:true", "-ext", "eku=serverAuth,clientAuth")
         keytool("-exportcert", "-rfc", "-file", "${dir.resolve("ca.crt")}")
         authority = Files.readString(dir.resolve("ca.crt"))
         Files.writeString(dir.resolve("p"), "changeit\n")
-        Files.writeString(dir.resolve("check.bat"), "@findstr /c:\"right password\" %1 >nul\r\n")
+        Files.writeString(dir.resolve("check.bat"), "@findstr /c:\"tester\" %1 >nul || exit /b 0\r\n@findstr /c:\"right password\" %1 >nul\r\n")
         val config = Files.writeString(dir.resolve("server.conf"), """
             mode server
             tls-server
@@ -81,6 +85,7 @@ class WindowsOpenVpnTest {
             verify-client-cert none
             script-security 2
             auth-user-pass-verify "C:\\\\Windows\\\\System32\\\\cmd.exe /c check.bat" via-file
+            auth-user-pass-optional
             duplicate-cn
             ifconfig 10.213.88.1 255.255.255.0
             ifconfig-noexec
@@ -118,6 +123,16 @@ class WindowsOpenVpnTest {
         setOf(SecretName.PASSWORD), Instant.EPOCH, Instant.EPOCH, null,
     )
 
+    /** As from AWS: signs in with a certificate and a key only. */
+    private fun certificateProfile() = profile("cipher AES-256-GCM\nremote-cert-tls server\nverify-x509-name server name\nreneg-sec 0\n<cert>\n$authority\n</cert>").let {
+        it.copy(username = null, config = it.config!!.replace("auth-user-pass\n", ""), secrets = setOf(SecretName.openVpn("key")))
+    }
+
+    private fun key(): String {
+        val store = KeyStore.getInstance("PKCS12").apply { Files.newInputStream(dir.resolve("server.p12")).use { load(it, "changeit".toCharArray()) } }
+        return "-----BEGIN PRIVATE KEY-----\n${Base64.getMimeEncoder().encodeToString(store.getKey("server", "changeit".toCharArray()).encoded)}\n-----END PRIVATE KEY-----\n"
+    }
+
     private class Password(private val password: String = "right password") : CredentialSource {
         override val rejected = false
         override suspend fun stored(name: SecretName) = SecretValue.of(password)
@@ -133,6 +148,30 @@ class WindowsOpenVpnTest {
             assertIs<EngineEvent.Traffic>(events.last(), "$events")
             assertTrue(events.any { it is EngineEvent.Connected })
             if (real) assertFalse(Adapters.read().any { "10.213.88.2/24" in it.device.addresses && it.device.state == DeviceState.CONNECTED }, "The address must be gone")
+        }
+    }
+
+    @Test
+    fun `signs in with a certificate and its key`() = runBlocking<Unit> {
+        val events = mutableListOf<EngineEvent>()
+        engine.connect(certificateProfile(), Password(key())).onEach { events += it }.first { it is EngineEvent.Traffic || it is EngineEvent.Ended }
+        assertIs<EngineEvent.Traffic>(events.last(), "$events")
+    }
+
+    /** Java is refused here on an ordinary account, and took a running OpenVPN for one that had ended. */
+    @Test
+    fun `sees that OpenVPN runs, and can end it`() {
+        val input = "client\ndev null\nproto udp4\nremote 127.0.0.1 $port\nmanagement 127.0.0.1 ${ServerSocket(0).use { it.localPort }}\nmanagement-hold\nauth-user-pass\n<ca>\n$authority\n</ca>\n"
+        val service = OpenVpnService()
+        service.start(dir, listOf("--config", "stdin"), input).use { running ->
+            Thread.sleep(1_000)
+            assertTrue(running.isAlive)
+            assertNotEquals(0, running.started)
+            assertFalse(service.end(running.pid, running.started + 1), "This is another process")
+            assertTrue(running.isAlive)
+            assertTrue(service.end(running.pid, running.started))
+            repeat(50) { if (running.isAlive) Thread.sleep(100) }
+            assertFalse(running.isAlive)
         }
     }
 

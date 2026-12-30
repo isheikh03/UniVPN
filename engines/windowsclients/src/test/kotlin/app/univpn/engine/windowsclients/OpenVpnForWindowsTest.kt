@@ -52,10 +52,15 @@ private class PlainOpenVpn(private val trusted: Boolean = true) : OpenVpnProgram
         started += process
         return object : RunningOpenVpn {
             override val pid = process.pid()
+            override val started = startOf(process.toHandle())
+            override val isAlive get() = process.isAlive
+            override fun kill() { process.destroyForcibly() }
             override fun listensAt(port: Int) = trusted
             override fun close() = Unit
         }
     }
+    override fun end(pid: Long, started: Long) = ProcessHandle.of(pid).filter { startOf(it) == started }.map(ProcessHandle::destroyForcibly).orElse(false)
+    private fun startOf(process: ProcessHandle) = process.info().startInstant().get().toEpochMilli()
 }
 
 private class Typed(private val stored: Map<SecretName, String>, private val typed: String? = null) : CredentialSource {
@@ -191,6 +196,34 @@ class OpenVpnForWindowsTest {
         val end = ended(client(certificate("server"), "proto nonsense"))
         assertEquals(EndReason.CONFIGURATION, end.reason)
         assertTrue("nonsense" in end.message || "proto" in end.message, end.message)
+    }
+
+    /** Ends at once and leaves only [words] in its log. */
+    private class Silent(private val words: String) : OpenVpnProgram {
+        override fun availability() = EngineAvailability.Available(null)
+        override fun end(pid: Long, started: Long) = false
+        override fun start(folder: Path, options: List<String>, input: String): RunningOpenVpn {
+            val session = Files.list(folder.resolve("univpn")).use { it.toList().single() }
+            Files.writeString(session.resolve("openvpn.log"), words)
+            return object : RunningOpenVpn {
+                override val pid = 1L
+                override val started = 1L
+                override val isAlive = false
+                override fun listensAt(port: Int) = false
+                override fun kill() = Unit
+                override fun close() = Unit
+            }
+        }
+    }
+
+    @Test
+    fun `an unknown reason is shown as OpenVPN wrote it`() {
+        fun message(words: String) = ended(client("ca"), program = Silent(words)).message
+        val message = message("OpenVPN 2.7.10\nwintun driver error 0x5\nMANAGEMENT: CMD error 'username tester'\nExiting\n")
+        assertTrue(message.endsWith("wintun driver error 0x5"), message)
+        assertTrue("without a reason" in message("OpenVPN 2.7.10\n"))
+        assertTrue("without a reason" in message(""))
+        assertEquals(EndReason.CONFIGURATION, ended(client("ca"), program = Silent("Cannot load inline certificate file\n")).reason)
     }
 
     @Test
