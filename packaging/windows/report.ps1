@@ -4,6 +4,7 @@ function Note($kind, $title, $text) {
   if ($text.Length -gt 3500) { $text = $text.Substring(0, 3500) }
   "::$kind title=$title::" + $text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
 }
+Get-ChildItem "$root\build\windows-test\stuck-*.txt" -ErrorAction SilentlyContinue | ForEach-Object { Note 'error' 'Tests hang' (Get-Content $_.FullName -Raw) }
 $count = @{ tests = 0; skipped = 0; failed = 0 }
 $real = @(); $left = @()
 Get-ChildItem $root -Recurse -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'test-results' } | ForEach-Object {
