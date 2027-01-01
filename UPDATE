@@ -1,9 +1,9 @@
-j5Kj2nckr3pk0b5+qNnlAwV9OqenzBNIZkbZIwo8LjkWKQebrxYgZiTLTWrhRafEtYs3xyvfNdc/0zRjXfKJDA==
-UniVPN 0.16.0
-UniVPN finds new versions by itself, and installs them with one click.
-6cbdd217326ccb945ec6fd3470f61fc448d0c2784f051f8d37fac13dddd0d997 38272856 univpn_0.16.0_amd64.deb
-bca8c3ef954c3919cf6ca7182915ac2c8961321078b5223fb5d8743456097411 38468083 univpn-0.16.0-1.x86_64.rpm
-f1db3461e4678045ba7156926a4fa5060756273d4bf4f64e30c90a2cb3b9403c 47872504 UniVPN-0.16.0-x86_64.AppImage
-b951d9d64eaa7b3ec1a252a990dfc2ebf64835aaf2f7e9a0d49bd9c48debad5c 72802286 UniVPN-0.16.0-setup.exe
-5dd895c5ccbbf484e591147f8c7d065b914ec44f7a9059cbb3a446d31cbebf65 53423060 UniVPN-0.16.0-mac-arm64.zip
-cbbd33a1f6baf280ce9b6068058594b45f3a0be8a680b30c3763909353cf542d 55402630 UniVPN-0.16.0-mac-x64.zip
+ml6rUImSZalDgROCeYYhrBA4d9KPadclJWJxBSf/4MF2FFZ1nSQ9OkgaY8TCSMu7NHne9rAZHwtVQf7bfBOMCQ==
+UniVPN 0.16.1
+VPNs that only carry their own networks now leave your websites alone on Linux, and UniVPN no longer says that such a server isn't answering when all is well.
+93851a4e59eb91ed9c8fb5b773155bfcac43e81e9089105dcc3c3f67c6361ee8 38270456 univpn_0.16.1_amd64.deb
+49d9d6daeeb30c008aaad5814c2dcf5a7303ab7095735aa000303d1492c8c5f4 38449387 univpn-0.16.1-1.x86_64.rpm
+a72d291b92df8d68b4744e93ea3df98824529e85ab117ea2553e03ba85af4aac 47884792 UniVPN-0.16.1-x86_64.AppImage
+4772c64b0f9481e9527835c7bc97b7f5d6ad3292fa6456961a4495c49229e8b8 72851950 UniVPN-0.16.1-setup.exe
+0f64d0f735eef26a2cadc8e35c9dff65ce9bf1a4885162c20095cd9d612cf39c 53431939 UniVPN-0.16.1-mac-arm64.zip
+4a36e797f22b82aa9c9c7fa0a04f5566d8514e307c1dc31157b15fa76b877524 55411514 UniVPN-0.16.1-mac-x64.zip
