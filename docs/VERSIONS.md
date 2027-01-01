@@ -17,7 +17,24 @@ Your profiles and saved passwords stay, because all versions so far store them t
 
 Going back from 0.15.3 was tested with 0.13.3, a version before these, on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
 
-## 0.16.0 (newest)
+## 0.16.1 (newest)
+
+2027-01-01. On Linux, websites open as before when an OpenVPN server carries only its own networks: UniVPN notices it after connecting, and remembers it in the profile. Such a VPN is no longer said to be "not answering" when all is well.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.16.1_amd64.deb](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/univpn_0.16.1_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.16.1-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/univpn-0.16.1-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.16.1-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/UniVPN-0.16.1-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.16.1-setup.exe](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/UniVPN-0.16.1-setup.exe) | 73 MB |
+| Windows | [UniVPN-0.16.1.msi](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/UniVPN-0.16.1.msi) | 73 MB |
+| Mac with Apple's processor | [UniVPN-0.16.1-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/UniVPN-0.16.1-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.16.1-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/UniVPN-0.16.1-mac-x64.zip) | 55 MB |
+| Source of OpenConnect | [UniVPN-0.16.1-openconnect-source.zip](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/UniVPN-0.16.1-openconnect-source.zip) | 80 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/54a8d9f69a8e9708286d74b518e9cd3eaae2c272/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/e90f79f1439a08060e99b9c0f53e471495a5da4f)
+
+## 0.16.0
 
 2027-01-01. UniVPN looks for new versions, and downloads, installs and opens them with one click under **About UniVPN**. It accepts only updates that its publisher signed. The daily check can be turned off in Settings.
 
