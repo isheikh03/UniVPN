@@ -5,13 +5,16 @@ import app.univpn.application.Outcome
 import app.univpn.application.ProfileService
 import app.univpn.application.Readiness
 import app.univpn.application.ports.HistoryRepository
+import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.ConnectionState
 import app.univpn.domain.FieldKeys
 import app.univpn.domain.HistoryEntry
 import app.univpn.domain.ProfileDraft
 import app.univpn.domain.ProfileGroup
 import app.univpn.domain.ProfileId
+import app.univpn.domain.ProtocolForm
 import app.univpn.domain.VpnProfile
+import app.univpn.domain.network
 import app.univpn.platform.NetworkStatus
 import app.univpn.platform.Websites
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
@@ -31,6 +35,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 data class DashboardState(
@@ -64,9 +70,25 @@ class DashboardViewModel(
     private val websites: Websites,
     private val scope: CoroutineScope,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
     private val choice = MutableStateFlow<ProfileId?>(null)
     private val recheck = MutableStateFlow(0)
     private var switching: Job? = null
+
+    /** Websites have opened through these VPNs. If that ends, something is wrong, and UniVPN doesn't go around them by itself. */
+    private val offeredInternet = ConcurrentHashMap.newKeySet<ProfileId>()
+
+    /** The user typed something for this connection, such as a one-time code, and would have to do it again for a new one. */
+    @Volatile private var asked = false
+
+    init {
+        scope.launch {
+            coordinator.state.collect {
+                if (it is ConnectionState.NeedsInput) asked = true
+                else if (!it.isActive || it.phase == ConnectionPhase.VALIDATING) asked = false
+            }
+        }
+    }
 
     private val base = combine(profiles.observeProfiles(), profiles.observeGroups(), choice, coordinator.state, history.observeRecent(DashboardState.RECENT)) { all, groups, chosen, connection, recent ->
         // While a tunnel exists its own profile is shown, whatever was picked for next time.
@@ -89,9 +111,13 @@ class DashboardViewModel(
             var failures = 0
             while (tunnel != null && !websites.open()) {
                 // Right after connecting, the first try can be too early.
-                if (++failures == 2) emit(true)
+                if (++failures == 2) {
+                    if (isForOwnNetworks()) return@transformLatest useForOwnNetworks()
+                    emit(true)
+                }
                 delay(if (failures < 2) 2.seconds else 15.seconds)
             }
+            if (tunnel?.carriesInternet == true) coordinator.state.value.profileId?.let(offeredInternet::add)
             emit(false)
         }
 
@@ -127,17 +153,38 @@ class DashboardViewModel(
         }
     }
 
+    /**
+     * Some systems send everything into a VPN, also when its server offers nothing but its own networks. This is so clear only if the
+     * server named these networks, and not a single answer came back from anywhere else. In any other case the user decides.
+     */
+    private suspend fun isForOwnNetworks(): Boolean {
+        val now = coordinator.state.value as? ConnectionState.Connected ?: return false
+        val profile = base.first().profiles.firstOrNull { it.id == now.profileId } ?: return false
+        return now.tunnel.carriesInternet && now.tunnel.ownNetworks && now.stats?.receivedBytes == 0L && !asked && now.profileId !in offeredInternet &&
+            profile.network.let { it.allTraffic && !it.killSwitch } && ProtocolForm.fields(profile.protocol, profile.options).any { it.key == FieldKeys.ROUTING }
+    }
+
+    private fun useForOwnNetworks() {
+        log.info("The server offers only its own networks, so the internet stays outside the VPN")
+        keepInternetOutside { "$it carries only its own networks. Websites use your normal connection from now on." }
+    }
+
     /** The profile sends only the VPN's own networks through it from now on, and connects again that way. */
-    fun keepInternetOutside() {
-        val current = state.value
-        val profile = current.profiles.firstOrNull { it.id == current.connection.profileId } ?: return
+    fun keepInternetOutside() = keepInternetOutside { null }
+
+    private fun keepInternetOutside(news: (name: String) -> String?) {
+        val id = coordinator.state.value.profileId ?: return
         switching?.cancel()
         switching = scope.launch {
+            val profile = base.first().profiles.firstOrNull { it.id == id } ?: return@launch
             val values = profile.formValues() + (FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY)
             val blocked = coordinator.readiness(profile.copy(options = profile.options + (FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY))) as? Readiness.Blocked
             if (blocked != null) return@launch messages.show("The profile wasn't changed. ${blocked.detail}")
             when (val saved = profiles.update(profile.id, ProfileDraft(profile.name, profile.protocol, profile.groupId, values, emptyMap()))) {
-                is Outcome.Ok -> coordinator.switchTo(profile.id)
+                is Outcome.Ok -> {
+                    coordinator.switchTo(profile.id)
+                    news(profile.name)?.let(messages::show)
+                }
                 is Outcome.Failed -> messages.show(saved.error.message)
             }
         }

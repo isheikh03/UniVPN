@@ -99,6 +99,11 @@ internal class Meter(
     private val device: String?,
     /** Average packet size up to which sent packets are the protocol's own upkeep and expect no reply. */
     private val chatter: Int = 0,
+    /**
+     * False for a VPN that carries only its own networks. Programs, and NetworkManager's own check for internet access, send things
+     * there that nobody answers, so silence says nothing about the server.
+     */
+    private val telling: Boolean = true,
     private val nanos: () -> Long = System::nanoTime,
 ) {
     private val start = read(device)
@@ -117,7 +122,8 @@ internal class Meter(
         }
         last = now
         val packets = now.sentPackets - whenHeard.sentPackets
-        val silent = nanos() - heard > SILENCE_NANOS && packets >= SILENT_PACKETS && now.sentBytes - whenHeard.sentBytes > packets * chatter
+        // A tunnel that never carried an answer has no internet to offer. The dashboard finds that out with websites.
+        val silent = telling && (chatter > 0 || now.receivedPackets > start.receivedPackets) && nanos() - heard > SILENCE_NANOS && packets >= SILENT_PACKETS && now.sentBytes - whenHeard.sentBytes > packets * chatter
         return EngineEvent.Traffic(
             (now.receivedBytes - start.receivedBytes).coerceAtLeast(0), (now.sentBytes - start.sentBytes).coerceAtLeast(0), !silent,
         )

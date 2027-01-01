@@ -6,10 +6,10 @@ UniVPN needs a 64-bit x86 computer, or a Mac of any kind. Java is included. The 
 
 | System | File | Install |
 |---|---|---|
-| Debian, Ubuntu | `univpn_0.16.0_amd64.deb` | `sudo apt install ./univpn_0.16.0_amd64.deb` |
-| Fedora, Red Hat family | `univpn-0.16.0-1.x86_64.rpm` | `sudo dnf install ./univpn-0.16.0-1.x86_64.rpm` |
-| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./univpn-0.16.0-1.x86_64.rpm` |
-| Others | `UniVPN-0.16.0-x86_64.AppImage` | Make it executable and start it. Nothing is installed |
+| Debian, Ubuntu | `univpn_0.16.1_amd64.deb` | `sudo apt install ./univpn_0.16.1_amd64.deb` |
+| Fedora, Red Hat family | `univpn-0.16.1-1.x86_64.rpm` | `sudo dnf install ./univpn-0.16.1-1.x86_64.rpm` |
+| openSUSE | the same | `sudo zypper install --allow-unsigned-rpm ./univpn-0.16.1-1.x86_64.rpm` |
+| Others | `UniVPN-0.16.1-x86_64.AppImage` | Make it executable and start it. Nothing is installed |
 
 After installing or updating the `.deb` or `.rpm`, UniVPN opens by itself for the person at the screen. It then also is in the application menu. If UniVPN was running while you installed a newer package by hand, quit it and start it again.
 
@@ -42,9 +42,9 @@ To stop the daily check, turn off **Settings > Look for updates**. The check rea
 
 This is an early version. The [README](../README.md#download) says what works.
 
-1. Open `UniVPN-0.16.0-setup.exe` or `UniVPN-0.16.0.msi`. Both install the same program, and each can update what the other installed. Windows asks for administrator rights, because UniVPN is installed for all users.
-2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.16.0-setup.exe` in PowerShell, or the same with the `.msi`, must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
-3. UniVPN opens by itself when the installation is done. Later, start it from the Start menu. For an installation without windows, run `UniVPN-0.16.0-setup.exe /S` or `msiexec /i UniVPN-0.16.0.msi /qn` as administrator. Then nothing opens.
+1. Open `UniVPN-0.16.1-setup.exe` or `UniVPN-0.16.1.msi`. Both install the same program, and each can update what the other installed. Windows asks for administrator rights, because UniVPN is installed for all users.
+2. The installer isn't signed, so Windows can show "Windows protected your PC". Compare the checksum first: `Get-FileHash UniVPN-0.16.1-setup.exe` in PowerShell, or the same with the `.msi`, must give the value in `SHA256SUMS`. Then choose **More info > Run anyway**.
+3. UniVPN opens by itself when the installation is done. Later, start it from the Start menu. For an installation without windows, run `UniVPN-0.16.1-setup.exe /S` or `msiexec /i UniVPN-0.16.1.msi /qn` as administrator. Then nothing opens.
 
 A newer version replaces the old one and keeps your profiles. To remove UniVPN, use **Settings > Apps**. Your data stays in `%LOCALAPPDATA%\UniVPN`, and saved passwords in the Windows Credential Manager. To remove those too, choose **Settings > Saved credentials > Remove all** in UniVPN before you uninstall it.
 
@@ -57,7 +57,7 @@ Only OpenVPN needs a program that you install yourself. Get it only from its own
 | OpenVPN | "OpenVPN Community" from [openvpn.net/community](https://openvpn.net/community/). An account without administrator rights must be in the group "OpenVPN Administrators" |
 | WireGuard | Nothing. At the first connection, Windows asks once for an administrator's permission. If WireGuard for Windows is installed, UniVPN uses that one |
 | Shadowsocks | Nothing. To use another version, copy its `sslocal.exe` into `%LOCALAPPDATA%\UniVPN\programs` |
-| Cisco AnyConnect, Fortinet | Nothing. At the first connection, Windows asks once for an administrator's permission. New, and hardly tested on Windows yet. They use OpenConnect, whose [source code](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.16.0-openconnect-source.zip) you can get here too |
+| Cisco AnyConnect, Fortinet | Nothing. At the first connection, Windows asks once for an administrator's permission. New, and hardly tested on Windows yet. They use OpenConnect, whose [source code](https://github.com/isheikh03/UniVPN/raw/downloads/UniVPN-0.16.1-openconnect-source.zip) you can get here too |
 | IKEv2, L2TP, SSTP, SSH, proxies | Nothing |
 
 The kill switch needs an administrator's permission once. It is the same one as for AnyConnect and Fortinet, so whichever you use first asks, and the other doesn't. It is new and hasn't been tested on Windows.
@@ -72,7 +72,7 @@ This installer was built on Linux. Installing, starting and removing it were tes
 
 This is a first version. It was tried only on a test Mac with Apple's processor and macOS 15, never on an Intel Mac. It needs macOS 12 or newer.
 
-1. [Download](../README.md#download) the file for your Mac: `UniVPN-0.16.0-mac-arm64.zip` for Apple's own processors (M1 and newer), `UniVPN-0.16.0-mac-x64.zip` for Intel. **Apple menu > About This Mac** tells you which one you have.
+1. [Download](../README.md#download) the file for your Mac: `UniVPN-0.16.1-mac-arm64.zip` for Apple's own processors (M1 and newer), `UniVPN-0.16.1-mac-x64.zip` for Intel. **Apple menu > About This Mac** tells you which one you have.
 2. Open the `.zip`, move `UniVPN.app` to your **Applications** folder and open it there.
 3. macOS says that it can't check UniVPN, because it isn't signed with an Apple account. Open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once for each version. A program from a `.zip` can't open by itself on macOS.
 

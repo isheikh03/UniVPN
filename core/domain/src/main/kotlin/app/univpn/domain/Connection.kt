@@ -32,6 +32,8 @@ data class TunnelInfo(
     val dns: List<String> = emptyList(),
     /** Checked with the system: without this tunnel, nothing would go out. */
     val killSwitch: Boolean = false,
+    /** The server named networks of its own. If it also has no internet to offer, they are all that it is for. */
+    val ownNetworks: Boolean = false,
 )
 
 /** Where programs on this computer reach the proxy. [systemWide] means the system's proxy setting points to it. */

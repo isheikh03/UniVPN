@@ -198,6 +198,14 @@ openvpn --config /pki/sophos.conf > /var/log/sophos.log 2>&1 &
   printf 'auth-user-pass\ncipher AES-256-CBC\nauth SHA256\n;can_save no\n;otp yes\nroute-delay 4\nverb 3\nreneg-sec 0\nremote vpn.lab.test 8443\n'
 } > /out/sophos.ovpn
 
+# --- OpenVPN that offers one network and drops everything else, like an AWS Client VPN endpoint with "split tunnel"
+sed -e 's/10\.99\.7\.0/10.99.11.0/; s/^port .*/port 1195/; /^push/d; $a push "route 10.99.12.0 255.255.255.0"' /pki/openvpn.conf > /pki/office.conf
+ip addr add 10.99.12.1/24 dev lo
+iptables -I FORWARD -s 10.99.11.0/24 -j DROP
+iptables -I INPUT -s 10.99.11.0/24 ! -d 10.99.12.0/24 -j DROP
+openvpn --config /pki/office.conf > /var/log/office.log 2>&1 &
+sed 's/ 1194$/ 1195/' /out/openvpn.ovpn > /out/office.ovpn
+
 # --- WireGuard, IPv4 and IPv6
 for name in server client; do wg genkey > "wg-$name.key"; wg pubkey < "wg-$name.key" > "wg-$name.pub"; done
 ip link add wg0 type wireguard

@@ -177,6 +177,7 @@ class TestApp(
     val shell = FakeShell()
     val killSwitch = FakeKillSwitch()
     @Volatile var websitesOpen = true
+    @Volatile var websites: () -> Boolean = { websitesOpen }
     val network = MutableStateFlow<NetworkStatus>(NetworkStatus.Available(sampleNetwork()))
     val database = Database.open(dir.resolve("univpn.db"))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -192,7 +193,7 @@ class TestApp(
             single<SecretVault> { vault }
             single { engines }
             single<DesktopShell> { shell }
-            single { Websites { websitesOpen } }
+            single { Websites { websites() } }
             single { realKillSwitch ?: killSwitch }
             single<PlatformProbe> {
                 object : PlatformProbe {

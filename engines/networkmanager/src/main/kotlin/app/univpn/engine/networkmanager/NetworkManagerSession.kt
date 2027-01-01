@@ -240,7 +240,7 @@ internal class NetworkManagerSession(
                             connected = true
                             request.onConnected()
                             val tunnel = describe()
-                            meter = Meter(system, tunnel.device, if (request.handshake == null) 0 else Meter.WIREGUARD_CHATTER)
+                            meter = Meter(system, tunnel.device, if (request.handshake == null) 0 else Meter.WIREGUARD_CHATTER, telling = tunnel.carriesInternet || request.handshake != null)
                             device = system.identify(tunnel.device)
                             emit(EngineEvent.Connected(tunnel))
                         } else if (!connected) progress(change)?.let { emit(it) }
@@ -309,8 +309,12 @@ internal class NetworkManagerSession(
                 device, addresses, device != null && system.wayOut(ipv6 = false) == device, way6 != null && way6 != device,
                 // For IPv6, NetworkManager has only the addresses' bytes.
                 dns = addresses(4, "NameserverData") + list(6, "Nameservers").mapNotNull(::readAddress),
+                ownNetworks = list(4, "RouteData").any { it is Map<*, *> && isOwnNetwork(it) },
             )
         }
+
+        /** Not the way to the internet, which can be written as two halves, and not a single computer, such as the server itself. */
+        private fun isOwnNetwork(route: Map<*, *>) = route["next-hop"] != null && (route["prefix"] as? Number)?.toInt() in 2..31
 
         private fun readAddress(value: Any?): String? {
             val bytes = when (value) {

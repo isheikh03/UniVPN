@@ -177,6 +177,27 @@ class LabTest {
         answer(mapOf(SecretName.PASSWORD to "right-Pass1123456"))
         assertTrue(live.await<ConnectionState.Connected>().tunnel.addresses.any { it.startsWith("10.99.10.") })
         assertEquals(VPN, visit(SITE))
+    } + test("OpenVPN: a server that only offers its own network gets nothing else") {
+        live.app.websites = { visit(SITE) != null }
+        live.connect(live.profile("office.ovpn", mapOf(FieldKeys.USERNAME to "sam"), mapOf(SecretName.PASSWORD to "right-Pass1")))
+        val first = live.await<ConnectionState.Connected>().tunnel.also { println("      $it") }
+        assertTrue(first.carriesInternet && first.ownNetworks, "NetworkManager sends everything there at first")
+        assertNull(visit(SITE_ADDRESS))
+        val began = System.nanoTime()
+        val tunnel = (until("the change") { it is ConnectionState.Connected && !it.tunnel.carriesInternet } as ConnectionState.Connected).tunnel
+        println("      changed after ${(System.nanoTime() - began) / 1_000_000_000} s: $tunnel")
+        assertEquals(DIRECT, visit(SITE))
+        assertEquals(DIRECT, visit(SITE_ADDRESS))
+        assertTrue(live.ping("10.99.12.1"), "Its own network is reached through the VPN")
+        // What NetworkManager's check for internet access does: calls into the tunnel that nobody answers.
+        repeat(6) { output("curl", "-s", "-m", "4", "--interface", checkNotNull(tunnel.device), SITE_ADDRESS) }
+        assertEquals(true, (live.connections.state.value as ConnectionState.Connected).stats?.responding)
+        assertFalse(live.app.models.dashboard.state.value.noWebsites)
+
+        // From now on it is right from the start.
+        live.disconnect()
+        live.connect(live.app.models.profiles.state.value.all.single().id)
+        assertFalse(live.await<ConnectionState.Connected>().tunnel.carriesInternet)
     } + test("OpenVPN: refuses a server that isn't the firewall in Sophos's file") {
         val changed = Files.createTempDirectory("sophos").resolve("other.ovpn")
         Files.writeString(changed, Files.readString(out.resolve("sophos.ovpn")).replace("CN=Appliance_Certificate", "CN=Somebody"))

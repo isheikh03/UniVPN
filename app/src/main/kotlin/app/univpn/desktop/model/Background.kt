@@ -54,6 +54,11 @@ class BackgroundModel(
                 .collect { (state, phase) -> desktop.updateTray(tray(phase, state.selected, state.profiles, state.blocked)) }
         }
         scope.launch {
+            dashboard.state.map { state -> state.selected?.name?.takeIf { state.noWebsites } }.distinctUntilChanged().collect { name ->
+                if (name != null && settings.current().notifications) tell(DesktopNotice("Websites don't open", "$name is connected, but no website can be reached. Open UniVPN to see what you can do.", AppIcons.large, important = true))
+            }
+        }
+        scope.launch {
             var before: ConnectionState = ConnectionState.Disconnected
             var wasConnected = false
             coordinator.state.collect { now ->

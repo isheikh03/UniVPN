@@ -48,9 +48,11 @@ An untrusted server and an unreachable one look the same to UniVPN, because the 
 With "All traffic", the official OpenVPN sends the internet through the VPN only if the server or the file asks for it (`redirect-gateway`, or routes for all addresses).
 
 - **Windows and macOS:** UniVPN does the same. Until version 0.15.4 it always asked for all traffic itself, so no website opened where the server had no internet to offer. What the server wants is in OpenVPN's log line `PUSH_REPLY`. The settings that block IPv6 and other name servers only fit a VPN with internet, and OpenVPN needs them before the server has answered. So UniVPN first assumes that they are needed. If not, it connects a second time without them, unless that would need another password or code from the user, and remembers it until it closes.
-- **Linux:** NetworkManager's plugin always makes the VPN the way to the internet, and doesn't pass on what the server asked for. So "All traffic" means all traffic there.
+- **Linux:** NetworkManager's plugin always makes the VPN the way to the internet, and doesn't pass on what the server asked for. So "All traffic" means all traffic there, except in the case below.
 
-For every type of VPN, UniVPN then checks whether websites open (`Websites`). If not, the Dashboard says so, and one button sets the profile to "Only the VPN's own networks" and connects again. It is never done without asking, because some people need everything in the tunnel.
+For every type of VPN, UniVPN then checks whether websites open (`Websites`). If not, the Dashboard says so, and one button sets the profile to "Only the VPN's own networks" and connects again. UniVPN does this by itself only if all of this is true: the server named networks of its own (`TunnelInfo.ownNetworks`), nothing at all came back through the tunnel, two tries to open a website failed, no website has opened through this VPN since UniVPN was started, the kill switch is off, and the user wouldn't have to sign in again. It then says so, and the profile keeps the setting. In every other case the user decides, because some people need everything in the tunnel. Whoever wants to make sure of that turns on the kill switch.
+
+**"The server isn't answering"** appears when data goes out and nothing comes back. For a VPN that carries only its own networks, UniVPN doesn't conclude that: NetworkManager checks each interface for internet access, and other programs send things there too, which nobody answers. OpenVPN with `keepalive`, WireGuard, IKEv2, AnyConnect and Fortinet notice a lost server themselves, and UniVPN then connects again. An OpenVPN server without `keepalive` is the exception: if it disappears, such a connection still looks connected.
 
 ## WireGuard
 

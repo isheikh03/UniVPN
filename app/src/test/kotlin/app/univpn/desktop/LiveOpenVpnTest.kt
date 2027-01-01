@@ -123,6 +123,7 @@ class LiveOpenVpnTest {
 
     @Test
     fun `a server that disappears is noticed and reconnected`() {
+        server.start("EXTRA=keepalive 5 20")
         live.connect(profile("certificate.ovpn"))
         live.await<ConnectionState.Connected>()
         server.docker("pause")

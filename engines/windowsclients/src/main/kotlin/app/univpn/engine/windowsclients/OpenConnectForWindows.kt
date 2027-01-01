@@ -153,7 +153,8 @@ class OpenConnectForWindows internal constructor(
                     if (System.nanoTime() - started > TUNNEL_TIME.inWholeNanoseconds) return NO_TUNNEL
                     continue
                 }
-                counters(name)?.let { emit(EngineEvent.Traffic(it.received, it.sent, !away && meter.responding(it.received, it.sent))) }
+                // Only its own networks: programs also send things there that nobody answers. OpenConnect itself notices a lost server.
+                counters(name)?.let { emit(EngineEvent.Traffic(it.received, it.sent, !away && (meter.responding(it.received, it.sent) || !internet))) }
                 // Another network can bring IPv6 later.
                 if (guard == null && internet && profile.network.blockIpv6 && ++round % IPV6_EVERY == 0) probe.waysOut().ipv6.let { if (it != null && it != name) return IPV6_LEAK }
                 continue

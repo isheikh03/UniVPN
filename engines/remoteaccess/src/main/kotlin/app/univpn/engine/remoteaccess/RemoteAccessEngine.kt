@@ -140,7 +140,7 @@ class RemoteAccessEngine(
             }
             if (network.allTraffic && !tunnel.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
             emit(EngineEvent.Connected(tunnel))
-            emit(watch(dialed, name, network.blockIpv6 && guard == null))
+            emit(watch(dialed, name, network.blockIpv6 && guard == null, tunnel.carriesInternet))
         } finally {
             withContext(NonCancellable) {
                 try {
@@ -198,7 +198,7 @@ class RemoteAccessEngine(
         return best
     }
 
-    private suspend fun FlowCollector<EngineEvent>.watch(connection: Long, name: String, blockIpv6: Boolean): EngineEvent.Ended {
+    private suspend fun FlowCollector<EngineEvent>.watch(connection: Long, name: String, blockIpv6: Boolean, internet: Boolean): EngineEvent.Ended {
         val meter = Meter()
         var round = 0
         while (true) {
@@ -209,7 +209,8 @@ class RemoteAccessEngine(
                 return if (step?.error == ENDED_BY_USER) EngineEvent.Ended(EndReason.STOPPED_OUTSIDE, "The VPN was turned off outside UniVPN.")
                 else EngineEvent.Ended(EndReason.LOST, "The connection to the server was lost.")
             }
-            windows.traffic(connection)?.let { emit(meter.read(it)) }
+            // Into the VPN's own networks, programs also send things that nobody answers. Silence says something only about the internet.
+            windows.traffic(connection)?.let { now -> emit(meter.read(now).let { if (internet) it else it.copy(responding = true) }) }
             // Another network can bring IPv6 later.
             if (blockIpv6 && ++round % IPV6_EVERY == 0 && probe.waysOut().bypasses(name)) return IPV6_LEAK
         }

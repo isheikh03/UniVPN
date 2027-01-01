@@ -8,6 +8,7 @@ import app.univpn.domain.ServerAddress
 import app.univpn.domain.TunnelInfo
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
+import app.univpn.domain.network
 import app.univpn.engine.CredentialSource
 import app.univpn.engine.EndReason
 import app.univpn.engine.EngineAvailability
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.flow
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Stands in for a VPN in UI tests. The only password it accepts is "right". */
-class ScriptedEngine(private val ipv6Bypasses: Boolean = true, private val traffic: EngineEvent.Traffic = EngineEvent.Traffic(2_048, 1_024, true)) : VpnEngine {
+class ScriptedEngine(private val ipv6Bypasses: Boolean = true, private val traffic: EngineEvent.Traffic = EngineEvent.Traffic(2_048, 1_024, true), private val ownNetworks: Boolean = false) : VpnEngine {
     val checks = AtomicInteger()
     val responding = MutableStateFlow(true)
     @Volatile var installed = true
@@ -44,7 +45,7 @@ class ScriptedEngine(private val ipv6Bypasses: Boolean = true, private val traff
         when (password?.consume { String(it) }) {
             null -> emit(EngineEvent.Ended(EndReason.CANCELLED, "Cancelled."))
             "right" -> {
-                emit(EngineEvent.Connected(TunnelInfo("tun0", listOf("10.8.0.6"), carriesInternet = true, ipv6Bypasses = ipv6Bypasses)))
+                emit(EngineEvent.Connected(TunnelInfo("tun0", listOf("10.8.0.6"), carriesInternet = profile.network.allTraffic, ipv6Bypasses = ipv6Bypasses, ownNetworks = ownNetworks)))
                 responding.collect { emit(traffic.copy(responding = it)) }
             }
             else -> emit(EngineEvent.Ended(EndReason.AUTHENTICATION, "The server didn't accept your sign-in details.", canAskAgain = true))

@@ -40,6 +40,24 @@ class TunnelSystemTest {
     }
 
     @Test
+    fun `silence says nothing about a VPN for its own networks, or one that never had an answer to give`() {
+        var now = 0L
+        counters(0, 0, 0, 0)
+        val own = Meter(TunnelSystem(devices = dir), "tun9", telling = false) { now }
+        val empty = Meter(TunnelSystem(devices = dir), "tun9") { now }
+        now = 60_000_000_000
+        counters(0, 9_000, 0, 120)
+        assertTrue(own.read().responding)
+        assertTrue(empty.read().responding)
+        counters(500, 9_000, 3, 120)
+        assertTrue(own.read().responding && empty.read().responding)
+        now = 120_000_000_000
+        counters(500, 19_000, 3, 240)
+        assertTrue(own.read().responding)
+        assertFalse(empty.read().responding, "It answered before")
+    }
+
+    @Test
     fun `WireGuard's own keepalives do not count as unanswered traffic`() {
         var now = 0L
         counters(92, 148, 1, 1)
