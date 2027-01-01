@@ -17,7 +17,24 @@ Your profiles and saved passwords stay, because all versions so far store them t
 
 Going back from 0.15.3 was tested with 0.13.3, a version before these, on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
 
-## 0.15.4 (newest)
+## 0.15.5 (newest)
+
+2027-01-01. With OpenVPN on Windows and macOS, the server decides whether the internet goes through the VPN, so that websites open when it carries only its own networks. For every type of VPN, UniVPN says when no website opens, and can change the profile with one click.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.15.5_amd64.deb](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/univpn_0.15.5_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.15.5-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/univpn-0.15.5-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.15.5-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/UniVPN-0.15.5-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.15.5-setup.exe](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/UniVPN-0.15.5-setup.exe) | 73 MB |
+| Windows | [UniVPN-0.15.5.msi](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/UniVPN-0.15.5.msi) | 73 MB |
+| Mac with Apple's processor | [UniVPN-0.15.5-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/UniVPN-0.15.5-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.15.5-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/UniVPN-0.15.5-mac-x64.zip) | 55 MB |
+| Source of OpenConnect | [UniVPN-0.15.5-openconnect-source.zip](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/UniVPN-0.15.5-openconnect-source.zip) | 80 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/e7171e6e2733c0b604d675249e2b728267352e18/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/ffcfebad5738a20f1fff754027a7906c897d79d4)
+
+## 0.15.4
 
 2026-12-30. On Windows, Fortinet and AnyConnect send only the company's networks through the VPN when the server wants that, so that websites open as on Linux. For these types and the kill switch, Windows asks for an administrator only once.
 
