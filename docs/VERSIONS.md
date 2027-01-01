@@ -17,7 +17,24 @@ Your profiles and saved passwords stay, because all versions so far store them t
 
 Going back from 0.15.3 was tested with 0.13.3, a version before these, on Ubuntu 24.04 and Fedora, and in Wine instead of a real Windows.
 
-## 0.15.5 (newest)
+## 0.16.0 (newest)
+
+2027-01-01. UniVPN looks for new versions, and downloads, installs and opens them with one click under **About UniVPN**. It accepts only updates that its publisher signed. The daily check can be turned off in Settings.
+
+| System | Download | Size |
+|---|---|---|
+| Debian, Ubuntu | [univpn_0.16.0_amd64.deb](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/univpn_0.16.0_amd64.deb) | 38 MB |
+| Fedora, Red Hat family, openSUSE | [univpn-0.16.0-1.x86_64.rpm](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/univpn-0.16.0-1.x86_64.rpm) | 38 MB |
+| Other Linux systems | [UniVPN-0.16.0-x86_64.AppImage](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/UniVPN-0.16.0-x86_64.AppImage) | 48 MB |
+| Windows | [UniVPN-0.16.0-setup.exe](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/UniVPN-0.16.0-setup.exe) | 73 MB |
+| Windows | [UniVPN-0.16.0.msi](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/UniVPN-0.16.0.msi) | 73 MB |
+| Mac with Apple's processor | [UniVPN-0.16.0-mac-arm64.zip](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/UniVPN-0.16.0-mac-arm64.zip) | 53 MB |
+| Mac with an Intel processor | [UniVPN-0.16.0-mac-x64.zip](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/UniVPN-0.16.0-mac-x64.zip) | 55 MB |
+| Source of OpenConnect | [UniVPN-0.16.0-openconnect-source.zip](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/UniVPN-0.16.0-openconnect-source.zip) | 80 MB |
+
+[Checksums](https://github.com/isheikh03/UniVPN/raw/eba6bcb2009e993dcb6d7a49e017ef6dd097683b/SHA256SUMS) · [Source code](https://github.com/isheikh03/UniVPN/tree/e8b558813ef76ad4d1a92c95d55d9086cb6be063)
+
+## 0.15.5
 
 2027-01-01. With OpenVPN on Windows and macOS, the server decides whether the internet goes through the VPN, so that websites open when it carries only its own networks. For every type of VPN, UniVPN says when no website opens, and can change the profile with one click.
 
