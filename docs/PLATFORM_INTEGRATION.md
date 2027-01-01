@@ -78,6 +78,19 @@ The connection is watched every second. NetworkManager can keep calling an OpenV
 
 The tray and notifications were tested on Xfce and against a private message bus, not on GNOME or KDE.
 
+## Updates
+
+`UpdateService` finds and checks a new version, and an `UpdateInstaller` for each system puts it in place. The last step runs after the VPN has been disconnected. The new UniVPN is started with `--after <process>` and waits until the old one has ended.
+
+| System | How |
+|---|---|
+| `.deb`, `.rpm` | `pkexec` with `apt-get`, `dnf` or `zypper`, while UniVPN still runs |
+| AppImage | The file is exchanged in one step, when the VPN is off |
+| Windows | `UniVPN-<version>-setup.exe /UPDATE /PID=<process>` waits for the end of UniVPN and runs the `.msi`. If that fails, it opens the old version |
+| macOS | The `.zip` is unpacked next to `UniVPN.app`, and the two folders are exchanged. Not tried on a Mac yet |
+
+systemd runs UniVPN as a service after the package was installed, and ends everything that belongs to a service together with it. Then UniVPN starts the new one in a scope of its own (`systemd-run --user --scope`).
+
 ## Windows
 
 In progress. `HostSystem.kt` chooses the parts for each system, and nothing else in the app asks which one it is.

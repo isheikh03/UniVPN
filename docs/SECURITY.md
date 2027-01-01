@@ -24,12 +24,24 @@
 | Traffic leaving outside the VPN when it drops | Optional kill switch, checked before connecting. On Windows it is new and has not been tested there | On Linux, `LabTest` records all traffic on a router. For Windows there are only `TrafficBlockTest` and `KillSwitchForWindowsTest`, which use stand-ins |
 | An impostor company, IKEv2 or SSTP server | The certificate and name are checked before the password is sent. The user is never asked to accept a bad one, except for a FortiGate (next line) | `LabTest`, `LabSstpTest` |
 | An impostor FortiGate | Many have only their factory certificate, which nobody vouches for. The user then compares its fingerprint once, as with SSH. From then on the server must have that key, and a change is refused. The password is sent only after that. With a CA certificate in the profile there is no question | `ServerIdentityTest`, `LabTest` |
+| A false update | Installed only if UniVPN's publisher signed it, see [Updates](#updates) | `UpdateServiceTest` |
 | Other users of the computer | Data folder `0700`, database `0600` | `SafetyTest`, `DatabaseTest` |
 | SQL injection | Prepared statements with bound values throughout | Code review |
 
-UniVPN runs without administrator rights and contacts no server of its own. After a VPN has connected, it checks once whether websites open. For that it opens a connection to `www.msftconnecttest.com`, `captive.apple.com` and `connectivity-check.ubuntu.com`, which operating systems use for the same question. It sends nothing and closes the connection at once. Only while none of them answers, it tries again every 15 seconds (`PublicWebsites`).
+UniVPN runs without administrator rights. On its own it contacts servers for only two reasons: to look for updates, as described below, and to see whether websites open. After a VPN has connected, it checks once whether websites open. For that it opens a connection to `www.msftconnecttest.com`, `captive.apple.com` and `connectivity-check.ubuntu.com`, which operating systems use for the same question. It sends nothing and closes the connection at once. Only while none of them answers, it tries again every 15 seconds (`PublicWebsites`).
 
 It reads the network state but never the secrets of other connections. The report copied from Diagnostics contains no names or addresses.
+
+## Updates
+
+Once a day UniVPN reads the small file `UPDATE` from its public repository on GitHub, and the package only when the user chooses **Update now**. GitHub sees the network address, as every website does. The request names UniVPN but not its version, and nothing about the user. The daily check can be turned off in Settings.
+
+- `UPDATE` has the version, what is new, and the size and SHA-256 checksum of each package. It is signed with an Ed25519 key. UniVPN contains the public half and reads nothing before the signature is checked. Someone who can change the files on GitHub, but doesn't have the key, can therefore not offer an update.
+- A downloaded file with another size or checksum is deleted. An older version is never offered, even with a valid signature.
+- The private key isn't in the repository. Whoever has it can offer updates to every user, so it must stay secret. If it is lost, installed versions can't be updated from inside any more.
+- UniVPN has no administrator rights for this. The system's package manager or installer does the work, after the system has asked the user.
+
+Limits: someone who can change the files can also hold back a new version, so that UniVPN says it is up to date. And a harmful program that already runs as the same user could exchange the package between the check and the installation, as it could change the user's other files.
 
 ## Known limits
 
@@ -40,7 +52,7 @@ It reads the network state but never the secrets of other connections. The repor
 - **OpenVPN keys as files:** OpenVPN reads keys only from files. UniVPN writes them to the user's runtime folder (`$XDG_RUNTIME_DIR`, held in memory, mode `0600`) and deletes them when the tunnel is up or the attempt ends. Under memory pressure the system could move them to swap.
 - **OpenVPN on Windows:** the keys go straight into OpenVPN's input and never into a file. The other settings are in a file in your private folder while the VPN is connected. Its control line listens only on this computer and has a password for one session. UniVPN checks that OpenVPN itself is listening there before it says anything.
 - **WireGuard on Windows:** WireGuard reads its settings from a file. UniVPN encrypts it with Windows' own encryption, in your private folder, and deletes it when the tunnel runs. After you allow it once, your account can start and stop this one tunnel without being asked, but not change its service. Programs that run as you could then start a tunnel too. If an administrator has turned on WireGuard's `DangerousScriptExecution`, they could also run commands with full rights, so leave that off.
-- **Included programs on Windows:** WireGuard, Shadowsocks and OpenConnect get security updates only with a new version of UniVPN.
+- **Included programs on Windows:** WireGuard, Shadowsocks and OpenConnect get security updates only with a new version of UniVPN, so install updates soon.
 - **AnyConnect and Fortinet on Windows:** a second copy of UniVPN runs with administrator rights while the VPN is connected. It gets the session of the VPN, never the password, and only from the UniVPN that started it. It uses only files from the folder of the installation.
 - **The remembered permission on Windows:** the first time, UniVPN adds two services for your account, one for AnyConnect and Fortinet and one for the kill switch. From then on, your account can start them without being asked, and no other account without administrator rights can. They run with the rights of Windows itself, take orders only from the installed UniVPN, and check each of them. But a harmful program that already runs as you could take over UniVPN's own window and so connect such a VPN or block the internet without a question. Uninstalling UniVPN removes the services. If Windows can't add them, it asks each time.
 - **Name lookups with AnyConnect and Fortinet on Windows:** Windows prefers the VPN's DNS servers, but can also ask those of your own network. Only the kill switch blocks that.
@@ -82,7 +94,7 @@ On 29 December 2026 the author of the code went through every place that starts 
 ## Not done yet
 
 - An independent security audit.
-- A published signing key, and secure automatic updates.
+- Packages with a signature that Windows, macOS and Linux check themselves.
 - Regular vulnerability scans. The script exists, but someone has to run it.
 
 ## Rules for contributors

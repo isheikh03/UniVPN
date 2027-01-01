@@ -13,6 +13,9 @@ data class AppPaths(val data: Path) {
     val database: Path = data.resolve("univpn.db")
     val logs: Path = data.resolve("logs")
 
+    /** New versions of UniVPN while they are installed. */
+    val updates: Path = data.resolve("updates")
+
     /** Creates the folders so that only the current user can open them. */
     fun prepare(): AppPaths = apply {
         Files.createDirectories(logs)

@@ -3,9 +3,11 @@ package app.univpn.desktop
 import app.univpn.application.EngineRegistry
 import app.univpn.application.ports.SecretVault
 import app.univpn.application.ports.VaultStatus
+import app.univpn.application.updates.Release
 import app.univpn.domain.AppSettings
 import app.univpn.domain.ProfileId
 import app.univpn.domain.SecretName
+import app.univpn.desktop.model.UpdateTiming
 import app.univpn.domain.SecretValue
 import app.univpn.engine.Guard
 import app.univpn.engine.KillSwitch
@@ -31,6 +33,9 @@ import app.univpn.platform.SystemCheck
 import app.univpn.platform.SystemThemeSource
 import app.univpn.platform.SystemVpn
 import app.univpn.platform.SystemVpnState
+import app.univpn.platform.UpdateException
+import app.univpn.platform.UpdateInstaller
+import app.univpn.platform.UpdateSource
 import app.univpn.platform.WaysOut
 import app.univpn.platform.Websites
 import kotlinx.coroutines.CoroutineScope
@@ -42,10 +47,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.koin.dsl.module
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
 import java.nio.file.Path
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.PublicKey
+import java.security.Signature
+import java.util.Base64
+import java.util.HexFormat
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 
 class MemoryVault : SecretVault {
     val data = ConcurrentHashMap<Pair<ProfileId, SecretName>, String>()
@@ -109,10 +127,50 @@ fun sampleNetwork(connectivity: Connectivity = Connectivity.FULL, vpn: SystemVpn
     )
 }
 
+/** A website with a version that is signed with its own key, and a system that can install it. */
+class FakeUpdates(news: String = "A faster start, and a new page with your connections.") : UpdateSource, UpdateInstaller {
+    private val keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+    val publisher: PublicKey = keys.public
+    private val content = ByteArray(1_000_000) { it.toByte() }
+    private val notice: ByteArray
+    @Volatile var online = true
+    @Volatile var refusal: String? = null
+    @Volatile var lastStep: () -> Unit = {}
+    /** The download stops in the middle until this is open. */
+    val gate = CountDownLatch(1)
+    val installed = CopyOnWriteArrayList<Path>()
+    override var ending: String? = ".test"
+
+    init {
+        val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content))
+        val text = "UniVPN 99.1.0\n$news\n$hash ${content.size} univpn-99.1.0.test\n".toByteArray()
+        val signature = Signature.getInstance("Ed25519").run { initSign(keys.private); update(text); sign() }
+        notice = Base64.getEncoder().encode(signature) + '\n'.code.toByte() + text
+    }
+
+    override fun open(name: String): InputStream = when {
+        !online -> throw IOException("no network")
+        name == Release.NOTICE -> notice.inputStream()
+        else -> object : ByteArrayInputStream(content) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (pos >= content.size / 2) gate.await()
+                return super.read(b, off, len)
+            }
+        }
+    }
+
+    override suspend fun install(file: Path): UpdateInstaller.FinalStep {
+        refusal?.let { throw UpdateException(it) }
+        check(Files.readAllBytes(file).contentEquals(content))
+        installed.add(file)
+        return UpdateInstaller.FinalStep { lastStep() }
+    }
+}
+
 /** The real application with a temporary database. Only the operating system is replaced. */
 class TestApp(
     val dir: Path, settings: AppSettings = AppSettings(onboardingCompleted = true), engines: EngineRegistry = EngineRegistry(emptyList()),
-    realKillSwitch: KillSwitch? = null,
+    realKillSwitch: KillSwitch? = null, updates: FakeUpdates? = null, lookAfter: Duration = 1.hours,
 ) : AutoCloseable {
     val vault = MemoryVault()
     val desktop = FakeDesktop()
@@ -126,7 +184,11 @@ class TestApp(
 
     init {
         runBlocking { SqliteSettingsRepository(database).save(settings) }
-        models = AppModels.create(appModule(database, scope), module {
+        models = AppModels.create(appModule(database, scope, dir.resolve("updates")), module {
+            single { updates?.publisher ?: Release.PUBLISHER }
+            single<UpdateSource> { updates ?: UpdateSource { throw IOException("Tests stay offline") } }
+            single<UpdateInstaller> { updates ?: FakeUpdates() }
+            single { UpdateTiming(first = lookAfter) }
             single<SecretVault> { vault }
             single { engines }
             single<DesktopShell> { shell }

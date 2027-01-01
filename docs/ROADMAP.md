@@ -40,7 +40,7 @@ Phase 7 leaves out two things: split tunneling by app, which needs a helper with
 These need a decision, an account or another person:
 
 - **A signing key.** The build can sign, but the key must belong to whoever publishes UniVPN.
-- **Automatic updates.** They need a place to download from, such as a package repository, and the signing key. Until then, users install new versions by hand. UniVPN never checks for updates.
+- **The key for updates.** UniVPN updates itself since 0.16.0, and trusts only what is signed with one private key. Decide where a second copy of this key is kept.
 - **An independent security audit.** The review so far was done by the author of the code.
 - **Real servers.** At least one real Cisco ASA and Windows VPN server, and a FortiGate with one-time codes.
 - **Windows.** An installer without a paid code-signing certificate makes Windows show a warning.

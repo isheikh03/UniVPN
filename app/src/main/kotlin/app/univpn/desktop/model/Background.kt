@@ -11,6 +11,7 @@ import app.univpn.platform.DesktopShell
 import app.univpn.platform.TrayContent
 import app.univpn.platform.TrayEntry
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,8 +20,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 /** [raised] grows each time the window should come to the front. */
@@ -99,13 +102,27 @@ class BackgroundModel(
         }
     }
 
-    /** Disconnects, cleans up and ends UniVPN. */
-    fun quit() {
+    /** Shows a notification, unless the user is looking at UniVPN. */
+    fun tell(notice: DesktopNotice) {
+        if (!(focused && window.value.visible)) desktop.notify(notice)
+    }
+
+    fun quit() = quit({}, {})
+
+    /** Disconnects, cleans up, does [last] and ends UniVPN. If [last] fails, UniVPN stays open and [failed] gets the reason. */
+    fun quit(last: () -> Unit, failed: (IOException) -> Unit) {
         if (window.value.closing) return
         mutable.update { it.copy(asking = false, closing = true) }
         scope.launch {
             withTimeoutOrNull(QUIT_LIMIT) { coordinator.shutdown() } ?: log.warn("Closing before the VPN was fully stopped")
-            mutable.update { it.copy(finished = true) }
+            try {
+                withContext(Dispatchers.IO) { last() }
+                mutable.update { it.copy(finished = true) }
+            } catch (e: IOException) {
+                log.error("The last step failed", e)
+                failed(e)
+                mutable.update { it.copy(closing = false) }
+            }
         }
     }
 

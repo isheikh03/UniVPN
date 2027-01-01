@@ -40,10 +40,13 @@ import app.univpn.persistence.Database
 import app.univpn.persistence.SqliteHistoryRepository
 import app.univpn.persistence.SqliteSettingsRepository
 import app.univpn.platform.AutostartManager
+import app.univpn.platform.UpdateInstaller
 import androidx.compose.ui.platform.LocalWindowInfo
 import java.awt.Dimension
 import java.io.IOException
 import java.security.Security
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +71,7 @@ fun main(arguments: Array<String>) {
     }
     // The SQLite library unpacks itself. The shared /tmp may not allow programs, and belongs to everyone.
     System.setProperty("org.sqlite.tmpdir", "${paths.data}")
+    afterUpdate(arguments)
     val lock = InstanceLock.tryAcquire(paths.data) ?: return if (host.openRunning()) Unit else stop("UniVPN is already running. Look for its window in your task switcher.")
     Logging.start(paths.logs)
     lock.removeLeftovers(paths.data)
@@ -86,6 +90,16 @@ fun main(arguments: Array<String>) {
     log.info("UniVPN closed")
     lock.release()
     exitProcess(0)
+}
+
+/** The old version starts the new one and may need a moment to end. */
+private fun afterUpdate(arguments: Array<String>) {
+    val old = arguments.getOrNull(arguments.indexOf(UpdateInstaller.AFTER).takeIf { it >= 0 }?.plus(1) ?: return)?.toLongOrNull() ?: return
+    try {
+        ProcessHandle.of(old).ifPresent { it.onExit().get(30, TimeUnit.SECONDS) }
+    } catch (_: TimeoutException) {
+        // Then the window of the old one opens.
+    }
 }
 
 private fun stop(message: String) {
@@ -133,7 +147,7 @@ private fun ApplicationScope.MainWindow(host: HostSystem, database: Database, pa
         val report = CoroutineExceptionHandler { _, error -> log.error("Unexpected error", error) }
         CoroutineScope(SupervisorJob() + Dispatchers.Main + report)
     }
-    val models = remember { AppModels.create(host.module(paths), appModule(database, scope)).also { if (hidden) it.background.startHidden() } }
+    val models = remember { AppModels.create(host.module(paths), appModule(database, scope, paths.updates)).also { if (hidden) it.background.startHidden() } }
     DisposableEffect(Unit) {
         onDispose {
             models.shellAccess.close()

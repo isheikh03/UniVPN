@@ -26,12 +26,16 @@ import app.univpn.platform.AutostartManager
 import app.univpn.platform.DesktopShell
 import app.univpn.platform.NetworkMonitor
 import app.univpn.platform.PlatformProbe
+import app.univpn.platform.PublishedPackages
 import app.univpn.platform.PublicWebsites
 import app.univpn.platform.SystemProxy
 import app.univpn.platform.SystemThemeSource
+import app.univpn.platform.UpdateInstaller
+import app.univpn.platform.UpdateSource
 import app.univpn.platform.Websites
 import app.univpn.platform.linux.GnomeProxy
 import app.univpn.platform.linux.LinuxPlatformProbe
+import app.univpn.platform.linux.LinuxUpdate
 import app.univpn.platform.linux.NetworkManagerMonitor
 import app.univpn.platform.linux.PortalThemeSource
 import app.univpn.platform.linux.SessionDesktop
@@ -52,6 +56,7 @@ import app.univpn.platform.macos.MacNetworkMonitor
 import app.univpn.platform.macos.MacPlatformProbe
 import app.univpn.platform.macos.MacProxy
 import app.univpn.platform.macos.MacThemeSource
+import app.univpn.platform.macos.MacUpdate
 import app.univpn.platform.windows.Adapters
 import app.univpn.platform.windows.ChildProcesses
 import app.univpn.platform.windows.WindowsAutostart
@@ -60,6 +65,7 @@ import app.univpn.platform.windows.WindowsPlatformProbe
 import app.univpn.platform.windows.WindowsProxy
 import app.univpn.platform.windows.WindowsRemoteAccess
 import app.univpn.platform.windows.WindowsThemeSource
+import app.univpn.platform.windows.WindowsUpdate
 import app.univpn.security.CredentialManagerVault
 import app.univpn.security.KeychainVault
 import app.univpn.security.SecretServiceVault
@@ -142,6 +148,8 @@ object LinuxHost : HostSystem {
         single<KillSwitch> { RouteGuard() }
         // An AppImage runs from a temporary folder, so its own file is what must be started next time.
         single<AutostartManager> { XdgAutostart(XdgAutostart.configHome(), (System.getenv("APPIMAGE") ?: HostSystem.launcher())?.let(Path::of)) }
+        single<UpdateSource> { PublishedPackages }
+        single<UpdateInstaller> { LinuxUpdate(HostSystem.launcher()?.let(Path::of), System.getenv("APPIMAGE")?.let(Path::of)) }
     }
 }
 
@@ -183,6 +191,8 @@ object WindowsHost : HostSystem {
         }
         single<KillSwitch> { KillSwitchForWindows(HostSystem.launcher()?.let(Path::of)) }
         single<AutostartManager> { WindowsAutostart(HostSystem.launcher()?.let(Path::of)) }
+        single<UpdateSource> { PublishedPackages }
+        single<UpdateInstaller> { WindowsUpdate(HostSystem.launcher()?.let(Path::of)) }
     }
 }
 
@@ -227,6 +237,8 @@ object MacHost : HostSystem {
         }
         single<KillSwitch> { NoKillSwitch }
         single<AutostartManager> { MacAutostart(launcher) }
+        single<UpdateSource> { PublishedPackages }
+        single<UpdateInstaller> { MacUpdate(launcher) }
     }
 }
 

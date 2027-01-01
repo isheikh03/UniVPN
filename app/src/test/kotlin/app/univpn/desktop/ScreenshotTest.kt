@@ -28,6 +28,7 @@ import app.univpn.desktop.screens.DashboardScreen
 import app.univpn.domain.SecretName
 import app.univpn.domain.SecretValue
 import app.univpn.engine.EngineEvent
+import app.univpn.desktop.model.UpdateState
 import app.univpn.domain.AppSettings
 import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.ConnectionState
@@ -44,6 +45,7 @@ import app.univpn.platform.NetworkStatus
 import app.univpn.platform.SystemVpnState
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -281,6 +283,36 @@ class ScreenshotTest {
             mainClock.advanceTimeBy(500)
             val image = onAllNodes(isRoot()).onLast().captureToImage()
             Files.write(target.resolve("state-sign-in.png"), checkNotNull(Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData()).bytes)
+        }
+    }
+
+    /** From the notice in the menu to the end, with the real buttons. */
+    @Test
+    fun `update from inside`() {
+        for ((name, theme, size) in listOf(Triple("light", ThemeMode.LIGHT, 1140 to 780), Triple("dark", ThemeMode.DARK, 1140 to 780), Triple("small", ThemeMode.LIGHT, 900 to 600))) {
+            val website = FakeUpdates()
+            TestApp(Files.createDirectory(dir.resolve("update-$name")), AppSettings(onboardingCompleted = true, theme = theme, reduceMotion = true), updates = website, lookAfter = Duration.ZERO).use { app ->
+                seed(app)
+                runDesktopComposeUiTest(size.first, size.second) {
+                    setContent { App(app.models, app.desktop, dir) }
+                    fun see(text: String) = waitUntil(timeoutMillis = 8_000) { onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+                    see("Update available")
+                    capture("update-$name-menu")
+                    onNode(hasText("Update available")).performClick()
+                    see("Update now")
+                    capture("update-$name-available")
+                    onNode(hasText("Update now")).performClick()
+                    waitUntil(timeoutMillis = 8_000) { (app.models.update.state.value as? UpdateState.Downloading)?.let { it.share > 0.4f } == true }
+                    capture("update-$name-download")
+                    website.refusal = "The update needs an administrator's permission, which wasn't given. Nothing was changed."
+                    website.gate.countDown()
+                    see("Try again")
+                    capture("update-$name-failed")
+                    website.refusal = null
+                    onNode(hasText("Try again")).performClick()
+                    waitUntil(timeoutMillis = 8_000) { app.models.background.window.value.finished }
+                }
+            }
         }
     }
 

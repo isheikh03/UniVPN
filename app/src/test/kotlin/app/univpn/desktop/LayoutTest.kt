@@ -105,7 +105,7 @@ class LayoutTest {
                 Destination.ADD to listOf("Or enter the details yourself"),
                 Destination.DIAGNOSTICS to listOf("System", "Requirements", "Your data"),
                 Destination.GUIDE to listOf("How it works", "What were you given?"),
-                Destination.ABOUT to listOf("Developer", "Privacy", "Open source software"),
+                Destination.ABOUT to listOf("Updates", "Developer", "Privacy", "Open source software"),
                 Destination.SETTINGS to listOf("General", "Appearance", "Connection", "Security", "Your data", "Logs"),
             )
             for ((page, headings) in pages) {

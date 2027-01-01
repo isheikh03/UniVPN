@@ -7,6 +7,8 @@ import app.univpn.application.SettingsService
 import app.univpn.application.SystemReportService
 import app.univpn.application.importing.ConfigImportService
 import app.univpn.application.transfer.ProfileTransferService
+import app.univpn.application.updates.Release
+import app.univpn.application.updates.UpdateService
 import app.univpn.application.ports.DatabaseMaintenance
 import app.univpn.application.ports.GroupRepository
 import app.univpn.application.ports.HistoryRepository
@@ -25,6 +27,8 @@ import app.univpn.desktop.model.ProfilesViewModel
 import app.univpn.desktop.model.SettingsViewModel
 import app.univpn.desktop.model.ShellViewModel
 import app.univpn.desktop.model.TransferViewModel
+import app.univpn.desktop.model.UpdateTiming
+import app.univpn.desktop.model.UpdateViewModel
 import app.univpn.persistence.Database
 import app.univpn.persistence.SqliteGroupRepository
 import app.univpn.persistence.SqliteHistoryRepository
@@ -36,8 +40,10 @@ import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import java.nio.file.Path
 
-fun appModule(database: Database, scope: CoroutineScope): Module = module {
+/** [updates] is the folder for new versions of UniVPN while they are installed. */
+fun appModule(database: Database, scope: CoroutineScope, updates: Path): Module = module {
     single<DatabaseMaintenance> { database }
     single<ProfileRepository> { SqliteProfileRepository(database) }
     single<GroupRepository> { SqliteGroupRepository(database) }
@@ -61,6 +67,7 @@ fun appModule(database: Database, scope: CoroutineScope): Module = module {
     single { AddVpnViewModel(get(), get(), get(), get(), get(), scope) }
     single { GuideViewModel(get(), scope) }
     single { BackgroundModel(get(), get(), get(), get(), scope) }
+    single { UpdateViewModel(UpdateService(AppVersion.name, get(), get(), updates, getOrNull() ?: Release.PUBLISHER), get(), get(), scope, getOrNull() ?: UpdateTiming()) }
     single { HistoryViewModel(get(), get(), scope) }
     single { DiagnosticsViewModel(get(), get(), get<NetworkViewModel>().status, scope) }
     single { SettingsViewModel(get(), get(), get(), get(), get(), get(), scope) }
@@ -83,6 +90,7 @@ class AppModels(koin: Koin) {
     val engines: EngineRegistry = koin.get()
     val connections: ConnectionCoordinator = koin.get()
     val background: BackgroundModel = koin.get()
+    val update: UpdateViewModel = koin.get()
     val shellAccess: DesktopShell = koin.get()
 
     companion object {

@@ -1,5 +1,7 @@
 package app.univpn.desktop.screens
 
+import app.univpn.desktop.model.UpdateViewModel
+import app.univpn.desktop.model.UpdateState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -199,6 +201,7 @@ fun SettingsScreen(
                 else "Your VPN stays connected. This desktop shows no tray icons, so start UniVPN again to open its window.",
             )
             SwitchRow("Show notifications", s.notifications, { on -> model.change { it.copy(notifications = on) } }, "When a VPN connects, drops or needs you, and UniVPN isn't in front.")
+            SwitchRow("Look for updates", s.checkUpdates, { on -> model.change { it.copy(checkUpdates = on) } }, "Once a day. UniVPN tells you about a new version, and installs it only when you want.")
             SwitchRow("Ask before deleting a profile", s.confirmDelete, { on -> model.change { it.copy(confirmDelete = on) } })
             Rule()
             SettingRow("Quit UniVPN", "Disconnects first. You can also press ${LocalHost.current.quitKeys}.") { UniButton("Quit", onQuit, kind = ButtonKind.SECONDARY) }
@@ -292,15 +295,17 @@ private val LICENSES = listOf(
 
 private const val DEVELOPER = "Ibrahim Sheikh"
 private const val PORTFOLIO = "https://isheikh03.github.io"
+private const val DOWNLOADS = "https://github.com/isheikh03/UniVPN#download"
+private const val VERSIONS = "https://github.com/isheikh03/UniVPN/blob/main/docs/VERSIONS.md"
 
 @Composable
-fun AboutScreen(onOpenLink: (String) -> Unit) = Page("About UniVPN") {
-    AboutCards(onOpenLink)
+fun AboutScreen(update: UpdateState, updates: UpdateViewModel, onOpenLink: (String) -> Unit) = Page("About UniVPN") {
+    AboutCards(update, updates, onOpenLink)
     Licenses()
 }
 
 @Composable
-private fun AboutCards(onOpenLink: (String) -> Unit) {
+private fun AboutCards(update: UpdateState, updates: UpdateViewModel, onOpenLink: (String) -> Unit) {
     UniCard {
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(UniIcons.Logo, null, Modifier.size(52.dp), Uni.colors.accent)
@@ -311,6 +316,7 @@ private fun AboutCards(onOpenLink: (String) -> Unit) {
         }
         Text(LocalHost.current.state)
     }
+    Updates(update, updates, onOpenLink)
     UniCard {
         Heading("Developer")
         Fact("Name", DEVELOPER)
@@ -319,7 +325,49 @@ private fun AboutCards(onOpenLink: (String) -> Unit) {
     }
     UniCard {
         Heading("Privacy")
-        Text("UniVPN sends nothing about you anywhere. Profiles stay in a private folder on this computer, and passwords and keys stay in ${LocalHost.current.vaultName}.")
+        Text("UniVPN sends nothing about you anywhere. Profiles stay in a private folder on this computer, and passwords and keys stay in ${LocalHost.current.vaultName}. To look for updates, UniVPN reads a public file on GitHub, which sees your network address as every website does. You can turn that off in Settings.")
+    }
+}
+
+@Composable
+private fun Updates(state: UpdateState, model: UpdateViewModel, onOpenLink: (String) -> Unit) = UniCard {
+    Heading("Updates")
+    if (state is UpdateState.Found) {
+        Text("UniVPN ${state.release.version} is available", style = Uni.type.bodyStrong)
+        if (state.release.news.isNotBlank()) Muted(state.release.news)
+    }
+    when (state) {
+        UpdateState.Unknown -> Muted("You have version ${AppVersion.name}.")
+        UpdateState.Checking -> Muted("Looking for a new version.")
+        UpdateState.Newest -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(UniIcons.Check, null, Modifier.size(18.dp), Uni.colors.ok)
+            Text("You have the newest version.")
+        }
+        is UpdateState.NoAnswer -> Notice(NoticeKind.WARNING, "UniVPN couldn't look for updates", detail = state.reason)
+        is UpdateState.Available -> {
+            state.failure?.let { Notice(NoticeKind.ERROR, "The update didn't work", detail = it) }
+            Muted(
+                if (state.byHand) "This copy of UniVPN can't replace itself. Download the new version and install it like the first one."
+                else "UniVPN downloads and installs it, then closes and opens again. A VPN that is connected is disconnected.",
+            )
+        }
+        is UpdateState.Downloading -> {
+            LinearProgressIndicator({ state.share }, Modifier.fillMaxWidth(), Uni.colors.accent, Uni.colors.accentSoft)
+            Muted("Downloading, ${(state.share * 100).toInt()} %")
+        }
+        is UpdateState.Installing -> Muted("Installing. Your system may ask for an administrator's permission. UniVPN then closes and opens again.")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        when (state) {
+            is UpdateState.Available -> {
+                if (!state.byHand) UniButton(if (state.failure == null) "Update now" else "Try again", model::update)
+                if (state.byHand || state.failure != null) UniButton("Open download page", { onOpenLink(DOWNLOADS) }, kind = if (state.byHand) ButtonKind.PRIMARY else ButtonKind.SECONDARY)
+                UniButton("What's new", { onOpenLink(VERSIONS) }, kind = ButtonKind.SECONDARY)
+            }
+            is UpdateState.Downloading -> UniButton("Cancel", model::cancel, kind = ButtonKind.SECONDARY)
+            is UpdateState.Installing -> Unit
+            else -> UniButton("Check for updates", model::check, kind = ButtonKind.SECONDARY, enabled = state != UpdateState.Checking)
+        }
     }
 }
 

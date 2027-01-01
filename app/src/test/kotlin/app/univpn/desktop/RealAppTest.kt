@@ -56,7 +56,7 @@ abstract class RealAppTest(private val host: HostSystem, private val paths: (Pat
     fun start() {
         val paths = paths(dir).prepare()
         database = Database.open(paths.database)
-        koin = koinApplication { modules(appModule(database, scope), host.module(paths)) }.koin
+        koin = koinApplication { modules(appModule(database, scope, paths.updates), host.module(paths)) }.koin
         models = AppModels(koin)
         vault = koin.get()
         assertIs<NetworkStatus.Available>(runBlocking { koin.get<NetworkMonitor>().status().first() })

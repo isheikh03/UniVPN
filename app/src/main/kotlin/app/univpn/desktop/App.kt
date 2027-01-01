@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import app.univpn.desktop.design.UniIcons
 import app.univpn.desktop.design.UniTheme
 import app.univpn.desktop.model.Destination
 import app.univpn.desktop.model.Guides
+import app.univpn.desktop.model.UpdateState
 import app.univpn.desktop.screens.AboutScreen
 import app.univpn.desktop.screens.AddVpnScreen
 import app.univpn.desktop.screens.CredentialDialog
@@ -78,7 +80,8 @@ fun App(models: AppModels, desktop: DesktopActions, logs: Path) {
             } else Row {
                 val destination by models.navigator.current.collectAsState()
                 val dashboard by models.dashboard.state.collectAsState()
-                Sidebar(destination, dashboard.connection, models.navigator::open)
+                val update by models.update.state.collectAsState()
+                Sidebar(destination, dashboard.connection, (update as? UpdateState.Found)?.release?.version, models.navigator::open)
                 Crossfade(destination, Modifier.weight(1f), if (current.settings.reduceMotion) snap() else tween(140)) {
                     Content(it, models, desktop, logs)
                 }
@@ -175,6 +178,7 @@ private fun Content(destination: Destination, models: AppModels, desktop: Deskto
             )
         }
         Destination.ABOUT -> AboutScreen(
+            models.update.state.collectAsState().value, models.update,
             onOpenLink = {
                 if (!desktop.openLink(it)) {
                     desktop.copy(it)
@@ -186,7 +190,7 @@ private fun Content(destination: Destination, models: AppModels, desktop: Deskto
 }
 
 @Composable
-private fun Sidebar(current: Destination, connection: ConnectionState, onOpen: (Destination) -> Unit) {
+private fun Sidebar(current: Destination, connection: ConnectionState, newVersion: String?, onOpen: (Destination) -> Unit) {
     val c = Uni.colors
     Column(Modifier.width(232.dp).fillMaxHeight().background(c.sidebar).padding(horizontal = 14.dp, vertical = 22.dp)) {
         Row(Modifier.padding(start = 10.dp, bottom = 24.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -208,6 +212,12 @@ private fun Sidebar(current: Destination, connection: ConnectionState, onOpen: (
             }
         }
         Spacer(Modifier.weight(1f))
+        if (newVersion != null) Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(c.accentSoft).clickable(role = Role.Button) { onOpen(Destination.ABOUT) }.padding(horizontal = 12.dp, vertical = 9.dp),
+        ) {
+            Text("Update available", style = Uni.type.bodyStrong, color = c.onAccentSoft)
+            Text("Version $newVersion", style = Uni.type.small, color = c.onAccentSoft)
+        }
         Row(Modifier.padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Dot(
                 when (connection.phase) {

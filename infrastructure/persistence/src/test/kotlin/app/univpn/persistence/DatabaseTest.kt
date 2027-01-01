@@ -120,7 +120,7 @@ class DatabaseTest {
         val db = open()
         val repo = SqliteSettingsRepository(db)
         assertEquals(AppSettings(), repo.get())
-        val changed = AppSettings(true, ThemeMode.DARK, true, false, true, historyRetentionDays = 30)
+        val changed = AppSettings(true, ThemeMode.DARK, true, false, true, checkUpdates = false, historyRetentionDays = 30)
         repo.save(changed)
         assertEquals(changed, repo.get())
         db.write { it.run("UPDATE app_setting SET value = 'nonsense'") }

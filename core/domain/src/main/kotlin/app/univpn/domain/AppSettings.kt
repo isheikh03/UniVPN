@@ -19,6 +19,8 @@ data class AppSettings(
     val notifications: Boolean = true,
     /** Connects the default profile when UniVPN starts. */
     val connectAtStart: Boolean = false,
+    /** Asks once a day whether there is a new version. It is only installed when the user wants it. */
+    val checkUpdates: Boolean = true,
 ) {
     companion object {
         val RETENTION_CHOICES = listOf(7, 30, 90, 365)

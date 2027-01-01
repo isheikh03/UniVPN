@@ -196,6 +196,7 @@ class SqliteSettingsRepository(private val db: Database) : SettingsRepository {
             "general.background" to settings.background,
             "general.notifications" to settings.notifications,
             "connection.at-start" to settings.connectAtStart,
+            "general.check-updates" to settings.checkUpdates,
         ).forEach { (name, value) ->
             c.run("INSERT INTO app_setting (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", name, value.toString())
         }
@@ -218,6 +219,7 @@ class SqliteSettingsRepository(private val db: Database) : SettingsRepository {
             background = stored["general.background"]?.toBooleanStrictOrNull() ?: default.background,
             notifications = stored["general.notifications"]?.toBooleanStrictOrNull() ?: default.notifications,
             connectAtStart = stored["connection.at-start"]?.toBooleanStrictOrNull() ?: default.connectAtStart,
+            checkUpdates = stored["general.check-updates"]?.toBooleanStrictOrNull() ?: default.checkUpdates,
         )
     }
 }
