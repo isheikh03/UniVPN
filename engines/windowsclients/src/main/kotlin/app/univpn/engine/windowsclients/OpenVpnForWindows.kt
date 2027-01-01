@@ -5,7 +5,6 @@ import app.univpn.domain.OpenVpnSyntax
 import app.univpn.domain.SecretValue
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.VpnProtocol
-import app.univpn.domain.network
 import app.univpn.engine.CredentialSource
 import app.univpn.engine.EndReason
 import app.univpn.engine.EngineAvailability
@@ -15,6 +14,7 @@ import app.univpn.engine.EngineFeature
 import app.univpn.engine.Guard
 import app.univpn.engine.VpnEngine
 import app.univpn.engine.clients.OpenVpnConfig
+import app.univpn.engine.clients.OpenVpnHabits
 import app.univpn.engine.clients.OpenVpnSession
 import app.univpn.engine.clients.TunnelDevice
 import app.univpn.engine.collect
@@ -47,6 +47,7 @@ class OpenVpnForWindows(
     private val adapters: () -> List<Adapter>,
 ) : VpnEngine {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val habits = OpenVpnHabits()
     private val record = folder.resolve("openvpn.session")
     override val id = "windows-openvpn"
     override val displayName = "OpenVPN"
@@ -73,10 +74,12 @@ class OpenVpnForWindows(
                 emit(EngineEvent.Ended(EndReason.CONFIGURATION, "A key of this profile is missing from the Windows Credential Manager. Import the file again."))
                 return@flow
             }
-            val outside = probe.waysOut().ipv6 != null
-            if (outside && profile.network.blockIpv6) emit(EngineEvent.Note("Your network has IPv6. UniVPN blocks it while this VPN is connected."))
-            val session = OpenVpnSession(profile, config, given, credentials, guard, probe, "Windows") { adapters().map { TunnelDevice(it.device.name, it.device.addresses, it.dns) } }
-            run(session, this, config.text(outside), config.secretText(keys.mapValues { it.value.orEmpty() }))
+            val secrets = config.secretText(keys.mapValues { it.value.orEmpty() })
+            habits.run(profile.id, config, probe) { expected ->
+                val session = OpenVpnSession(profile, config, given, credentials, guard, probe, "Windows", expected) { adapters().map { TunnelDevice(it.device.name, it.device.addresses, it.dns) } }
+                run(session, this, config.text(expected.ipv6, expected.internet), secrets)
+                session
+            }
         } catch (e: OpenVpnStartException) {
             log.warn("OpenVPN did not start: {}", e.message)
             emit(EngineEvent.Ended(if (e.needsPermission) EndReason.PERMISSION else EndReason.SYSTEM, e.message))
@@ -118,6 +121,7 @@ class OpenVpnForWindows(
                 return
             }
             val end = session.follow(line, out) ?: notStarted(logFile)
+            if (session.startAgain) return
             log.atInfo().addKeyValue("reason", end.reason).log("OpenVPN session ended")
             out.emit(end)
         } finally {

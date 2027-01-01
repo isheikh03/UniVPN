@@ -18,6 +18,7 @@ import app.univpn.engine.EngineEvent
 import app.univpn.engine.EngineFeature
 import app.univpn.engine.Guard
 import app.univpn.engine.VpnEngine
+import app.univpn.engine.clients.OpenVpnSession
 import app.univpn.engine.clients.SilenceMeter
 import app.univpn.engine.collect
 import app.univpn.engine.openconnect.FortiGate
@@ -174,7 +175,7 @@ class OpenConnectForWindows internal constructor(
                     if (internet && profile.network.blockIpv6 && found.ipv6Bypasses) return IPV6_LEAK
                     tunnel = found
                     if (internet && !found.carriesInternet) emit(EngineEvent.Note("The VPN is connected, but Windows still sends internet traffic another way."))
-                    if (!internet && profile.network.allTraffic) emit(EngineEvent.Note(if (guard == null) OWN_NETWORKS else OWN_NETWORKS_ONLY))
+                    if (!internet && profile.network.allTraffic) emit(EngineEvent.Note(if (guard == null) OpenVpnSession.OWN_NETWORKS else OpenVpnSession.OWN_NETWORKS_ONLY))
                     emit(EngineEvent.Connected(found))
                 }
             }
@@ -213,8 +214,6 @@ class OpenConnectForWindows internal constructor(
         private val TUNNEL_TIME = 60.seconds
         private val LOST = EngineEvent.Ended(EndReason.LOST, "The connection to the server was lost.")
         private val NO_TUNNEL = EngineEvent.Ended(EndReason.UNREACHABLE, "The server accepted your sign-in, but the VPN tunnel wasn't ready in time. If this happens again, restart your computer.")
-        private const val OWN_NETWORKS = "This VPN carries only its own networks. Everything else uses your normal connection."
-        private const val OWN_NETWORKS_ONLY = "This VPN carries only its own networks, and the kill switch blocks everything else. To use the internet too, turn the kill switch off in the profile."
         private val NO_SESSION = EngineEvent.Ended(EndReason.UNREACHABLE, "The server ended the session right after the sign-in.")
         private val IPV6_LEAK = EngineEvent.Ended(
             EndReason.CONFIGURATION,

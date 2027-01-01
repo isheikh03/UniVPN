@@ -43,6 +43,15 @@ Files with a `cipher` but no `data-ciphers`, as older servers and Sophos firewal
 
 An untrusted server and an unreachable one look the same to UniVPN, because the plugin reports only a timeout. OpenVPN's own message is in the system journal.
 
+### Who decides about the internet
+
+With "All traffic", the official OpenVPN sends the internet through the VPN only if the server or the file asks for it (`redirect-gateway`, or routes for all addresses).
+
+- **Windows and macOS:** UniVPN does the same. Until version 0.15.4 it always asked for all traffic itself, so no website opened where the server had no internet to offer. What the server wants is in OpenVPN's log line `PUSH_REPLY`. The settings that block IPv6 and other name servers only fit a VPN with internet, and OpenVPN needs them before the server has answered. So UniVPN first assumes that they are needed. If not, it connects a second time without them, unless that would need another password or code from the user, and remembers it until it closes.
+- **Linux:** NetworkManager's plugin always makes the VPN the way to the internet, and doesn't pass on what the server asked for. So "All traffic" means all traffic there.
+
+For every type of VPN, UniVPN then checks whether websites open (`Websites`). If not, the Dashboard says so, and one button sets the profile to "Only the VPN's own networks" and connects again. It is never done without asking, because some people need everything in the tunnel.
+
 ## WireGuard
 
 NetworkManager reports a WireGuard interface as active at once, even if no server exists. The engine therefore sends one small packet into the tunnel and waits until the kernel has counted received bytes. The kernel counts them only after the server has proven its key. Without an answer in 25 seconds the attempt fails.

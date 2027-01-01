@@ -57,6 +57,28 @@ class OpenVpnConfigTest {
     }
 
     @Test
+    fun `the server decides about the internet unless the file or the profile does`() {
+        val plain = sophos.replace("redirect-gateway\n", "")
+        fun push(text: String) = checkNotNull(OpenVpnConfig.pushed(">LOG:1,,PUSH: Received control message: 'PUSH_REPLY,$text,peer-id 0'"))
+        val own = push("route 10.1.0.0 255.255.0.0,route 0.0.0.0 0.0.0.0 net_gateway,redirect-private def1,ifconfig 10.8.0.2 255.255.255.0")
+        val config = OpenVpnConfig(openVpnProfile(plain))
+        assertEquals(null, config.carriesInternet)
+        assertFalse(config.carriesInternet(own))
+        for (all in listOf("redirect-gateway def1 bypass-dhcp", "route 0.0.0.0 0.0.0.0", "route 0.0.0.0 128.0.0.0,route 128.0.0.0 128.0.0.0")) assertTrue(config.carriesInternet(push(all)), all)
+        assertFalse(config.carriesInternet(push("redirect-gateway ipv6 !ipv4")))
+        // It must not ask for the internet itself, or nothing opens where the server has none to offer.
+        assertFalse(lines(config).any { it.startsWith("redirect-gateway") })
+        assertContains(lines(config), "redirect-private def1")
+        assertContains(config.text(ipv6 = true, internet = true).lines(), "redirect-private def1 ipv6")
+        assertFalse("block-ipv6" in config.text(ipv6 = true, internet = false))
+
+        assertTrue(OpenVpnConfig(openVpnProfile(sophos)).carriesInternet(own))
+        assertTrue(OpenVpnConfig(openVpnProfile("$plain\nroute-nopull")).carriesInternet(own))
+        assertFalse(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY)).carriesInternet(push("redirect-gateway")))
+        assertEquals(null, OpenVpnConfig.pushed(">LOG:1,,something else"))
+    }
+
+    @Test
     fun `some networks can go through the VPN or past it`() {
         val some = lines(OpenVpnConfig(openVpnProfile(sophos, FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY, FieldKeys.NET_INCLUDE to "10.1.0.0/16, fd00::/8")), ipv6 = true)
         assertContains(some, "pull-filter ignore redirect-gateway")
@@ -74,6 +96,8 @@ class OpenVpnConfigTest {
         assertContains(text, "pull-filter ignore \"dhcp-option DNS\"")
         assertFalse("dhcp-option DNS 10.0.0.1" in text)
         assertContains(text, "block-outside-dns")
+        val split = OpenVpnConfig(openVpnProfile(sophos.replace("redirect-gateway\n", ""), FieldKeys.NET_DNS to "9.9.9.9"))
+        assertFalse("block-outside-dns" in split.text(ipv6 = false, internet = false))
     }
 
     @Test

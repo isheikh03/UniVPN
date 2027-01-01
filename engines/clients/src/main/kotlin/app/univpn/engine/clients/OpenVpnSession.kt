@@ -22,10 +22,17 @@ import java.util.Base64
 /** A network adapter as this engine needs to know it. */
 data class TunnelDevice(val name: String, val addresses: List<String>, val dns: List<String>)
 
+/**
+ * What OpenVPN was started with. [ipv6]: the computer has IPv6 outside the VPN. [internet]: the internet is expected to go through
+ * the VPN, which is certain only after the server has answered. [final]: it was corrected before, and isn't a second time.
+ * [learned] is told at once what the server really wants.
+ */
+class Expected(val ipv6: Boolean, val internet: Boolean, val final: Boolean, val learned: (Boolean) -> Unit)
+
 /** Leads one running OpenVPN through signing in and connecting, until it ends. [system] is the name of the operating system, for messages. */
 open class OpenVpnSession(
     private val profile: VpnProfile, private val config: OpenVpnConfig, private val given: Map<SecretName, SecretValue>, private val credentials: CredentialSource,
-    private val guard: Guard?, private val probe: PlatformProbe, private val system: String, private val devices: () -> List<TunnelDevice>,
+    private val guard: Guard?, private val probe: PlatformProbe, private val system: String, private val expected: Expected, private val devices: () -> List<TunnelDevice>,
 ) {
     /** Why it doesn't connect, as far as OpenVPN has said it. */
     private var trouble: EngineEvent.Ended? = null
@@ -36,6 +43,16 @@ open class OpenVpnSession(
     private val meter = SilenceMeter()
     private val log = LoggerFactory.getLogger(javaClass)
     private val words = ArrayDeque<String>()
+    private val pushed = mutableListOf<List<String>>()
+
+    /** The internet goes through this VPN, as the profile, the file or the server wants it. */
+    var internet = expected.internet
+        private set
+
+    /** The server wanted something else than [expected], and OpenVPN has to start again with other settings. */
+    var startAgain = false
+        private set
+    private var asked = false
 
     /** Sees everything that OpenVPN says, before this class does. */
     protected open fun heard(message: String) = Unit
@@ -76,6 +93,7 @@ open class OpenVpnSession(
         val text = message.substringAfter(':', "")
         when (kind) {
             ">HOLD" -> {
+                pushed.clear()
                 // It waits like this before the first try and before every other one.
                 if (tries++ == 0) listOf("state on", "log on", "bytecount 1").forEach(line::send)
                 if (tries > config.servers + if (signedIn) 1 else 0) return trouble ?: UNREACHABLE
@@ -87,9 +105,12 @@ open class OpenVpnSession(
                 val (received, sent) = text.split(',').map { it.toLongOrNull() ?: 0 }
                 out.emit(EngineEvent.Traffic(received, sent, meter.responding(received, sent)))
                 // Another network can bring IPv6 later.
-                if (guard == null && profile.network.blockIpv6 && ++rounds % IPV6_EVERY == 0 && bypassed()) return IPV6_LEAK
+                if (guard == null && internet && profile.network.blockIpv6 && ++rounds % IPV6_EVERY == 0 && bypassed()) return IPV6_LEAK
             }
-            ">LOG" -> explain(text)?.let { trouble = it }
+            ">LOG" -> {
+                OpenVpnConfig.pushed(message)?.let { pushed += it }
+                explain(text)?.let { trouble = it }
+            }
             ">FATAL" -> return trouble ?: EngineEvent.Ended(EndReason.SYSTEM, "OpenVPN stopped: ${text.take(200)}")
             ">INFOMSG" -> if ("WEB_AUTH" in text || "OPEN_URL" in text) return EngineEvent.Ended(EndReason.CONFIGURATION, "This server wants you to sign in with a web browser, which UniVPN doesn't support yet.")
         }
@@ -117,6 +138,7 @@ open class OpenVpnSession(
                 val next = DYNAMIC.find(text) ?: return REFUSED
                 val (flags, state, question) = next.destructured
                 val field = PromptField(CHALLENGE, "Response", visible = 'E' in flags, oneTime = true)
+                asked = true
                 val answer = credentials.ask(CredentialPrompt(listOf(field), question)) ?: return EngineEvent.Ended(EndReason.CANCELLED, "Cancelled.")
                 challenge = "CRV1::$state::" + answer.getValue(CHALLENGE).consume { String(it) }
                 tries = 1
@@ -142,15 +164,27 @@ open class OpenVpnSession(
                 if (trouble == null && fields.getOrNull(2).orEmpty().contains("tls-error")) trouble = UNREACHABLE
             }
             "CONNECTED" -> {
+                internet = config.carriesInternet(pushed)
+                expected.learned(internet)
+                if (internet != expected.internet && config.dependsOnInternet(expected.ipv6)) {
+                    if (config.signsInAlone && !asked && !expected.final) {
+                        startAgain = true
+                        return CHANGED
+                    }
+                    // With a code that works only once, blocking a little too much is better than asking for a second one.
+                    if (internet) return CHANGED
+                }
                 // One strange route from the server is enough for "with errors", so what the system did is what counts.
                 val complete = fields.getOrNull(2) == "SUCCESS"
                 val found = tunnel(listOfNotNull(fields.getOrNull(3), fields.getOrNull(8)).filter(String::isNotEmpty))
                     ?: return EngineEvent.Ended(EndReason.SYSTEM, "OpenVPN reported a connection, but $system doesn't show it.")
-                if (profile.network.blockIpv6 && found.ipv6Bypasses) return IPV6_LEAK
-                if (!complete && profile.network.allTraffic && !found.carriesInternet) return EngineEvent.Ended(EndReason.SYSTEM, "The server accepted you, but $system didn't take the VPN's routes. Restart the computer, or install OpenVPN again.")
+                if (internet && profile.network.blockIpv6 && found.ipv6Bypasses) return IPV6_LEAK
+                if (!complete && internet && !found.carriesInternet) return EngineEvent.Ended(EndReason.SYSTEM, "The server accepted you, but $system didn't take the VPN's routes. Restart the computer, or install OpenVPN again.")
                 tunnel = finish(found)
                 if (!complete) out.emit(EngineEvent.Note("$system didn't take every route of this VPN, so some of its networks may not be reachable."))
-                if (profile.network.allTraffic && !found.carriesInternet) out.emit(EngineEvent.Note("The VPN is connected, but $system still sends internet traffic another way."))
+                if (internet && !found.carriesInternet) out.emit(EngineEvent.Note("The VPN is connected, but $system still sends internet traffic another way."))
+                if (!internet && profile.network.allTraffic) out.emit(EngineEvent.Note(if (guard == null) OWN_NETWORKS else OWN_NETWORKS_ONLY))
+                if (expected.ipv6 && expected.internet && profile.network.blockIpv6) out.emit(EngineEvent.Note("Your network has IPv6. UniVPN blocks it while this VPN is connected."))
                 out.emit(EngineEvent.Connected(checkNotNull(tunnel)))
             }
         }
@@ -166,7 +200,7 @@ open class OpenVpnSession(
                 val name = adapter.name
                 val ways = probe.waysOut()
                 val found = TunnelInfo(name, adapter.addresses, ways.ipv4 == name, guard == null && ways.ipv6 != null && ways.ipv6 != name, dns = adapter.dns)
-                if (found.carriesInternet == profile.network.allTraffic && !found.ipv6Bypasses) return found
+                if (found.carriesInternet == internet && !(internet && found.ipv6Bypasses)) return found
                 best = found
             }
             delay(DEVICE_PAUSE)
@@ -176,6 +210,9 @@ open class OpenVpnSession(
 
     companion object {
         val CHALLENGE = SecretName("challenge-response")
+        const val OWN_NETWORKS = "This VPN carries only its own networks. Everything else uses your normal connection."
+        const val OWN_NETWORKS_ONLY = "This VPN carries only its own networks, and the kill switch blocks everything else. To use the internet too, turn the kill switch off in the profile."
+        private val CHANGED = EngineEvent.Ended(EndReason.CONFIGURATION, "This VPN now carries your internet traffic too, which needs other settings. Connect again to use them.")
         private const val LAST_WORDS = 60
         private val PRIVATE = listOf("MANAGEMENT:", "CRV1", "auth-token")
         private const val DEVICE_TRIES = 40

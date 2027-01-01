@@ -117,6 +117,16 @@ class WindowsOpenVpnTest {
         }
     }
 
+    /** The server above offers one network and doesn't ask for the internet. This is the official OpenVPN for Windows with UniVPN's usual settings. */
+    @Test
+    fun `a server with only its own networks leaves the internet alone`() = runBlocking {
+        val events = mutableListOf<EngineEvent>()
+        engine.connect(profile().copy(options = emptyMap()), Password()).onEach { events += it }.first { it is EngineEvent.Traffic || it is EngineEvent.Ended }
+        assertIs<EngineEvent.Traffic>(events.last(), "$events")
+        assertFalse(events.filterIsInstance<EngineEvent.Connected>().single().tunnel.carriesInternet)
+        assertTrue(events.any { it is EngineEvent.Note && "Everything else uses your normal connection" in it.message }, "$events")
+    }
+
     private fun profile(more: String = "") = VpnProfile(
         ProfileId.new(), "Office", VpnProtocol.OPENVPN, null, "tester", null, false, false, mapOf(FieldKeys.ROUTING to FieldKeys.ROUTE_VPN_ONLY),
         "client\n${if (real) "dev tun" else "dev null\nroute-noexec\nifconfig-noexec"}\nproto udp4\nremote 127.0.0.1 $port\nnobind\nauth-user-pass\n$more\n<ca>\n$authority\n</ca>",

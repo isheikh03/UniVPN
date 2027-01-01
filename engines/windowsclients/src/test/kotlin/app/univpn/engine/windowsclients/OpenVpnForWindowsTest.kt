@@ -107,7 +107,7 @@ class OpenVpnForWindowsTest {
         return Files.readString(files[1])
     }
 
-    private fun serve(check: String): VpnProfile {
+    private fun serve(check: String, push: String = "redirect-gateway def1"): VpnProfile {
         val ca = certificate("server")
         val script = Files.writeString(folder.resolve("check.sh"), "#!/bin/sh\n{ read -r u; read -r p; } < \"$1\"\n$check\n")
         Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"))
@@ -130,6 +130,7 @@ class OpenVpnForWindowsTest {
             push "topology subnet"
             push "ifconfig 10.8.0.2 255.255.255.0"
             push "route-gateway 10.8.0.1"
+            push "$push"
             keepalive 1 4
         """.trimIndent()
         val log = folder.resolve("server.log")
@@ -231,6 +232,46 @@ class OpenVpnForWindowsTest {
         val stranger = PlainOpenVpn(trusted = false)
         assertEquals(EndReason.SYSTEM, ended(client(certificate("server")), program = stranger).reason)
         assertTrue(stranger.started.none(Process::isAlive))
+    }
+
+    private val ownNetworks = "route 10.50.0.0 255.255.0.0"
+    private fun saved(profile: VpnProfile) = profile.copy(secrets = setOf(SecretName.PASSWORD))
+    private fun starts(events: List<EngineEvent>) = events.count { it is EngineEvent.Progress && it.message == "Starting OpenVPN." }
+    private fun notes(events: List<EngineEvent>) = events.filterIsInstance<EngineEvent.Note>().map { it.message }
+    private suspend fun connect(engine: OpenVpnForWindows, profile: VpnProfile, credentials: CredentialSource = right) =
+        mutableListOf<EngineEvent>().also { events -> engine.connect(profile, credentials).onEach(events::add).first { it is EngineEvent.Traffic || it is EngineEvent.Ended } }
+
+    @Test
+    fun `a server with only its own networks leaves the internet alone`() = runBlocking {
+        ways = WaysOut("Wi-Fi", null)
+        val events = connect(engine(), serve(onlyRight, ownNetworks))
+        assertFalse(events.filterIsInstance<EngineEvent.Connected>().single().tunnel.carriesInternet)
+        assertTrue(notes(events).single().startsWith("This VPN carries only its own networks. Everything else"))
+        assertEquals(1, starts(events))
+    }
+
+    @Test
+    fun `IPv6 is left alone too, after a second start that happens only once`() = runBlocking {
+        ways = WaysOut("Wi-Fi", "Wi-Fi")
+        val engine = engine()
+        val profile = saved(serve(onlyRight, ownNetworks))
+        val first = connect(engine, profile)
+        assertTrue(first.any { it is EngineEvent.Connected }, "$first")
+        assertEquals(2, starts(first))
+        assertTrue(notes(first).none { "blocks" in it })
+        assertEquals(1, starts(connect(engine, profile)), "It remembers what the server wants")
+    }
+
+    @Test
+    fun `a password that isn't saved is used only once`() = runBlocking {
+        ways = WaysOut("Wi-Fi", "OpenVPN")
+        val engine = engine()
+        val profile = serve(onlyRight, ownNetworks)
+        val events = connect(engine, profile)
+        assertTrue(events.any { it is EngineEvent.Connected }, "$events")
+        assertEquals(1, starts(events))
+        assertTrue(notes(events).any { "blocks" in it })
+        assertTrue(notes(connect(engine, profile)).none { "blocks" in it })
     }
 
     @Test

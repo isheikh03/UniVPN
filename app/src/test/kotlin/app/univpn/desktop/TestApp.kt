@@ -32,6 +32,7 @@ import app.univpn.platform.SystemThemeSource
 import app.univpn.platform.SystemVpn
 import app.univpn.platform.SystemVpnState
 import app.univpn.platform.WaysOut
+import app.univpn.platform.Websites
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,6 +118,7 @@ class TestApp(
     val desktop = FakeDesktop()
     val shell = FakeShell()
     val killSwitch = FakeKillSwitch()
+    @Volatile var websitesOpen = true
     val network = MutableStateFlow<NetworkStatus>(NetworkStatus.Available(sampleNetwork()))
     val database = Database.open(dir.resolve("univpn.db"))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -128,6 +130,7 @@ class TestApp(
             single<SecretVault> { vault }
             single { engines }
             single<DesktopShell> { shell }
+            single { Websites { websitesOpen } }
             single { realKillSwitch ?: killSwitch }
             single<PlatformProbe> {
                 object : PlatformProbe {

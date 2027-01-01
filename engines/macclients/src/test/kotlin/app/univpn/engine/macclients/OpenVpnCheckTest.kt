@@ -11,7 +11,7 @@ class OpenVpnCheckTest {
     @Test
     fun `everything that UniVPN writes itself is allowed`() {
         val config = "client\ndev tun\nremote vpn.example.com 1194 udp\nauth-user-pass\nhttp-proxy 192.0.2.1 8080\nsetenv UV_ID 7\nstatic-challenge \"Your code\" 1\n<connection>\nremote b.example 443 tcp\n</connection>\n<ca>\nCA\n</ca>"
-        val clean = OpenVpnCheck.clean(OpenVpnConfig(profile(VpnProtocol.OPENVPN, config = config), windows = false).text(blockIpv6 = true) + "<key>\nK\n</key>")
+        val clean = OpenVpnCheck.clean(OpenVpnConfig(profile(VpnProtocol.OPENVPN, config = config), windows = false).text(ipv6 = true) + "<key>\nK\n</key>")
         listOf("remote vpn.example.com 1194 udp", "static-challenge \"Your code\" 1", "<connection>\nremote b.example 443 tcp\n</connection>", "<ca>\nCA\n</ca>", "<key>\nK\n</key>", "block-ipv6").forEach { assertContains(clean, it) }
     }
 

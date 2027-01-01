@@ -26,8 +26,10 @@ import app.univpn.platform.AutostartManager
 import app.univpn.platform.DesktopShell
 import app.univpn.platform.NetworkMonitor
 import app.univpn.platform.PlatformProbe
+import app.univpn.platform.PublicWebsites
 import app.univpn.platform.SystemProxy
 import app.univpn.platform.SystemThemeSource
+import app.univpn.platform.Websites
 import app.univpn.platform.linux.GnomeProxy
 import app.univpn.platform.linux.LinuxPlatformProbe
 import app.univpn.platform.linux.NetworkManagerMonitor
@@ -126,6 +128,7 @@ object LinuxHost : HostSystem {
         single<PlatformProbe> { LinuxPlatformProbe() }
         single<SystemThemeSource> { PortalThemeSource() }
         single<NetworkMonitor> { NetworkManagerMonitor() }
+        single<Websites> { PublicWebsites() }
         single<DesktopShell> { SessionDesktop() }
         single<SystemProxy> { GnomeProxy(data.resolve("system-proxy")) }
         single {
@@ -163,6 +166,7 @@ object WindowsHost : HostSystem {
         single<PlatformProbe> { WindowsPlatformProbe() }
         single<SystemThemeSource> { WindowsThemeSource() }
         single<NetworkMonitor> { WindowsNetworkMonitor() }
+        single<Websites> { PublicWebsites() }
         single<DesktopShell> { AwtShell(data) }
         single<SystemProxy> { WindowsProxy(proxyJournal(data), HostSystem.launcher()?.let(Path::of)) }
         single {
@@ -210,6 +214,7 @@ object MacHost : HostSystem {
         single<PlatformProbe> { MacPlatformProbe() }
         single<SystemThemeSource> { MacThemeSource() }
         single<NetworkMonitor> { MacNetworkMonitor(helper::device) }
+        single<Websites> { PublicWebsites() }
         single<DesktopShell> { AwtShell(data, clickOpens = false) }
         single<SystemProxy> { MacProxy }
         single {

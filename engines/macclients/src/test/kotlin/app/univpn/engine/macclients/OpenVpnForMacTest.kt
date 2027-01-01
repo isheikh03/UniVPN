@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 @Timeout(90)
 class OpenVpnForMacTest {
     @TempDir lateinit var folder: Path
-    private val real = (MacTunnels.OPENVPN + Path.of("/usr/sbin/openvpn")).firstOrNull(Files::isExecutable)
+    private val real = (MacTunnels.OPENVPN + listOf(Path.of("/usr/sbin/openvpn"))).firstOrNull(Files::isExecutable)
     private val port = DatagramSocket(0).use { it.localPort }
     private var server: Process? = null
     private val dns = mutableListOf<String>()
@@ -79,6 +79,7 @@ class OpenVpnForMacTest {
             push "topology subnet"
             push "ifconfig 10.8.0.2 255.255.255.0"
             push "route-gateway 10.8.0.1"
+            push "redirect-gateway def1"
             push "dhcp-option DNS 10.8.0.1"
             push "dhcp-option DOMAIN corp.example"
             keepalive 1 4
@@ -114,7 +115,7 @@ class OpenVpnForMacTest {
 
     @Test
     fun `a file that OpenVPN refuses is explained`() {
-        val end = ended(client("CA", "proto nonsense"), password("x"))
+        val end = ended(client("CA\n", "proto nonsense"), password("x"))
         assertEquals(EndReason.CONFIGURATION, end.reason, end.message)
     }
 

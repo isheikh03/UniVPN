@@ -99,12 +99,7 @@ class ProfilesViewModel(
     fun reveal(id: ProfileId) = view.update { ProfilesView(selectedId = id) }
 
     fun edit(profile: VpnProfile) = view.update {
-        val values = profile.options + listOfNotNull(
-            profile.server?.host?.let { h -> FieldKeys.HOST to h },
-            profile.server?.port?.let { p -> FieldKeys.PORT to "$p" },
-            profile.username?.let { u -> FieldKeys.USERNAME to u },
-        )
-        it.copy(selectedId = profile.id, editor = ProfileEditor(profile.id, profile.name, profile.groupId, values))
+        it.copy(selectedId = profile.id, editor = ProfileEditor(profile.id, profile.name, profile.groupId, profile.formValues()))
     }
 
     fun closeEditor() = view.update { it.copy(editor = null) }
@@ -180,6 +175,11 @@ class ProfilesViewModel(
         }
     }
 }
+
+/** Everything of a profile that a form shows, except passwords and keys. */
+internal fun VpnProfile.formValues(): Map<String, String> = options + listOfNotNull(
+    server?.host?.let { FieldKeys.HOST to it }, server?.port?.let { FieldKeys.PORT to "$it" }, username?.let { FieldKeys.USERNAME to it },
+)
 
 internal fun Map<String, String>.toSecretValues(): Map<SecretName, SecretValue> =
     filterValues { it.isNotBlank() }.entries.associate { (key, text) ->

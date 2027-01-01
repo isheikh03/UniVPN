@@ -48,8 +48,10 @@ import app.univpn.desktop.design.UniIcons
 import app.univpn.desktop.model.DashboardState
 import app.univpn.domain.ConnectionPhase
 import app.univpn.domain.ConnectionState
+import app.univpn.domain.FieldKeys
 import app.univpn.domain.HistoryEntry
 import app.univpn.domain.ProfileId
+import app.univpn.domain.ProtocolForm
 import app.univpn.domain.TunnelInfo
 import app.univpn.domain.VpnProfile
 import app.univpn.domain.network
@@ -69,6 +71,7 @@ fun DashboardScreen(
     onUnblock: () -> Unit,
     onCheck: () -> Unit,
     onCopy: (String) -> Unit,
+    onKeepInternetOutside: () -> Unit,
 ) = Page("Dashboard", maxWidth = PageWidth.WIDE) {
     if (!state.loaded) return@Page
     if (state.selected == null) {
@@ -87,7 +90,7 @@ fun DashboardScreen(
         val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
         val listHeight = if (spacious) (window - 640.dp).coerceIn(LIST_HEIGHT, 700.dp) else LIST_HEIGHT
         Columns(
-            { Status(state, state.selected, if (spacious) 240.dp else 196.dp, onToggle, onOpenProfile, onUnblock, onCheck, onCopy) },
+            { Status(state, state.selected, if (spacious) 240.dp else 196.dp, onToggle, onOpenProfile, onUnblock, onCheck, onCopy, onKeepInternetOutside) },
             { if (several) ProfilePicker(state, listHeight, onSelect, onSwitch, onAdd) },
             { Recent(state.recent.take(if (spacious) DashboardState.RECENT else 5), onOpenHistory) },
         ) { width ->
@@ -104,7 +107,7 @@ private val SPACIOUS = 1200.dp
 private val LIST_HEIGHT = 400.dp
 
 @Composable
-private fun Status(state: DashboardState, profile: VpnProfile, dial: Dp, onToggle: () -> Unit, onOpenProfile: (ProfileId) -> Unit, onUnblock: () -> Unit, onCheck: () -> Unit, onCopy: (String) -> Unit) {
+private fun Status(state: DashboardState, profile: VpnProfile, dial: Dp, onToggle: () -> Unit, onOpenProfile: (ProfileId) -> Unit, onUnblock: () -> Unit, onCheck: () -> Unit, onCopy: (String) -> Unit, onKeepInternetOutside: () -> Unit) {
     val connection = state.connection
     val c = Uni.colors
     val active = connection.isActive
@@ -129,10 +132,13 @@ private fun Status(state: DashboardState, profile: VpnProfile, dial: Dp, onToggl
             Modifier.widthIn(max = 320.dp), style = Uni.type.body, color = c.muted, textAlign = TextAlign.Center,
         )
     }
+    // Without a name server behind the kill switch, the reason is known and shown below.
+    val noWebsites = state.noWebsites && connection is ConnectionState.Connected && !(connection.tunnel.killSwitch && connection.tunnel.dns.isEmpty())
+    if (noWebsites) NoWebsites(profile, connection.tunnel, onKeepInternetOutside)
     Selected(profile, onOpenProfile)
     if (connection is ConnectionState.Connected) {
         Traffic(connection)
-        if (connection.stats?.responding == false) Notice(
+        if (!noWebsites && connection.stats?.responding == false) Notice(
             NoticeKind.WARNING, "The server isn't answering",
             detail = "Nothing has come back for a while. The server may be down or your network may have changed. UniVPN keeps trying.",
         )
@@ -157,6 +163,22 @@ private fun Status(state: DashboardState, profile: VpnProfile, dial: Dp, onToggl
     if (!active && !state.blocked) NetworkNotices(state.network)
     val blocked = state.readiness as? Readiness.Blocked
     if (blocked != null && !active) NotReady(blocked, onCheck, onCopy)
+}
+
+@Composable
+private fun NoWebsites(profile: VpnProfile, tunnel: TunnelInfo, onKeepInternetOutside: () -> Unit) {
+    val adjustable = tunnel.carriesInternet && ProtocolForm.fields(profile.protocol, profile.options).any { it.key == FieldKeys.ROUTING }
+    Notice(
+        NoticeKind.WARNING, "Websites don't open through this VPN".takeIf { tunnel.carriesInternet } ?: "Websites don't open",
+        detail = when {
+            adjustable -> "You're connected, but this VPN doesn't let you reach the internet. You can use it only for its own networks and your normal connection for everything else." +
+                if (profile.network.killSwitch) " That also turns off the kill switch of this profile." else ""
+            tunnel.carriesInternet -> "You're connected, but this VPN doesn't let you reach the internet. Ask its administrator, or change in the profile which networks it carries."
+            tunnel.killSwitch -> "This VPN carries only its own networks, and the kill switch blocks everything else. To use the internet too, turn the kill switch off in the profile."
+            else -> "This VPN carries only its own networks, so they should use your normal connection. If they open without the VPN, enter another DNS server in the profile's network options."
+        },
+        action = if (!adjustable) null else { { UniButton("Use my normal connection for websites", onKeepInternetOutside, kind = ButtonKind.SECONDARY) } },
+    )
 }
 
 private fun connected(tunnel: TunnelInfo, name: String): String {

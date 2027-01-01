@@ -16,7 +16,9 @@ import app.univpn.engine.EngineEvent
 import app.univpn.engine.EngineFeature
 import app.univpn.engine.Guard
 import app.univpn.engine.VpnEngine
+import app.univpn.engine.clients.Expected
 import app.univpn.engine.clients.OpenVpnConfig
+import app.univpn.engine.clients.OpenVpnHabits
 import app.univpn.engine.clients.OpenVpnSession
 import app.univpn.engine.clients.TunnelDevice
 import app.univpn.engine.collect
@@ -39,6 +41,7 @@ class OpenVpnForMac(
     private val links: () -> List<Link> = MacNetwork::links, private val places: List<Path> = MacTunnels.OPENVPN,
 ) : VpnEngine {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val habits = OpenVpnHabits()
     override val id = "mac-openvpn"
     override val displayName = "OpenVPN"
     override val protocols = setOf(VpnProtocol.OPENVPN)
@@ -70,16 +73,20 @@ class OpenVpnForMac(
                 return@flow
             }
             helper.prepare(this)?.let { emit(it); return@flow }
-            val outside = probe.waysOut().ipv6 != null
-            if (outside && profile.network.allTraffic && profile.network.blockIpv6) emit(EngineEvent.Note("Your network has IPv6. UniVPN blocks it while this VPN is connected."))
             emit(EngineEvent.Progress(ConnectionPhase.CONNECTING, "Starting OpenVPN."))
-            try {
-                val line = helper.openVpn(config.text(outside) + config.secretText(keys.mapValues { it.value.orEmpty() }))
-                val end = Session(profile, config, given, credentials, guard).follow(line, this) ?: NOT_STARTED
-                log.atInfo().addKeyValue("reason", end.reason).log("OpenVPN session ended")
-                emit(end)
-            } finally {
-                withContext(NonCancellable) { helper.stop() }
+            habits.run(profile.id, config, probe) { expected ->
+                try {
+                    val line = helper.openVpn(config.text(expected.ipv6, expected.internet) + config.secretText(keys.mapValues { it.value.orEmpty() }))
+                    Session(profile, config, given, credentials, guard, expected).also { session ->
+                        val end = session.follow(line, this) ?: NOT_STARTED
+                        if (!session.startAgain) {
+                            log.atInfo().addKeyValue("reason", end.reason).log("OpenVPN session ended")
+                            emit(end)
+                        }
+                    }
+                } finally {
+                    withContext(NonCancellable) { helper.stop() }
+                }
             }
         } catch (e: IOException) {
             log.error("Could not run OpenVPN: {}", e.message)
@@ -90,8 +97,8 @@ class OpenVpnForMac(
     }.flowOn(Dispatchers.IO)
 
     private inner class Session(
-        private val profile: VpnProfile, config: OpenVpnConfig, given: Map<SecretName, SecretValue>, credentials: CredentialSource, guard: Guard?,
-    ) : OpenVpnSession(profile, config, given, credentials, guard, probe, "macOS", { links().map { TunnelDevice(it.name, it.addresses, emptyList()) } }) {
+        private val profile: VpnProfile, config: OpenVpnConfig, given: Map<SecretName, SecretValue>, credentials: CredentialSource, guard: Guard?, expected: Expected,
+    ) : OpenVpnSession(profile, config, given, credentials, guard, probe, "macOS", expected, { links().map { TunnelDevice(it.name, it.addresses, emptyList()) } }) {
         private val offered = OfferedDns()
 
         override fun heard(message: String) = offered.heard(message)
@@ -103,7 +110,7 @@ class OpenVpnForMac(
             val servers = profile.network.dns.ifEmpty { offered.servers }
             if (servers.isEmpty()) return tunnel
             // A VPN for some networks only needs to answer for the names in them, if the server says which.
-            val all = profile.network.allTraffic || profile.network.dns.isNotEmpty() || offered.domains.isEmpty()
+            val all = internet || profile.network.dns.isNotEmpty() || offered.domains.isEmpty()
             helper.ask("dns $device ${servers.joinToString(",")} ${((if (all) listOf(VpnHelper.EVERY_NAME) else emptyList()) + offered.domains).joinToString(",")}")
             return tunnel.copy(dns = servers)
         }

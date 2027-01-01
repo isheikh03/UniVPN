@@ -122,6 +122,7 @@ object Guides {
         "Your company may use its own certificate authority. Ask for its CA certificate as a PEM file, open it in a text editor and paste all of it into \"CA certificate\". UniVPN never skips this check."
     private val names = "Connected, but company names don't open" to
         "Edit the profile, select Show options and enter the company's DNS server under \"DNS servers\", for example 10.20.0.53."
+    private const val KEEP_OUTSIDE = "On the Dashboard, select \"Use my normal connection for websites\" when UniVPN offers it, or set \"Send through the VPN\" in the profile to \"Only the VPN's own networks\"."
     private val onlyCompany = "Only company traffic should use the VPN" to
         "Set \"Send through the VPN\" to \"Only the VPN's own networks\". If a network is missing, add it under \"Also send through the VPN\", for example 10.20.0.0/16."
 
@@ -251,7 +252,7 @@ object Guides {
             problems = listOf(
                 "\"The file is missing\" appears" to "The .crt or .key file isn't in the folder of the .ovpn file, or its name is different. Paths in the file don't matter, only the names.",
                 "The server doesn't answer" to "Your certificate may have expired or been revoked, or your network blocks UDP port 443. Try another network, then ask your administrator.",
-                "Connected, but the internet doesn't work" to "The endpoint may only offer your company's AWS network. Set \"Send through the VPN\" to \"Only the VPN's own networks\".",
+                "Connected, but the internet doesn't work" to "The endpoint may only offer your company's AWS network. $KEEP_OUTSIDE If a company address then doesn't open, add its network under \"Also send through the VPN\", for example 10.20.0.0/16.",
             ),
             limits = listOf(
                 "SSH keys (.pem and .ppk) are for signing in to servers. The VPN doesn't need them.",
@@ -542,7 +543,7 @@ object Guides {
                 "The password is refused" to "Show it with the eye in the password field and look for typing mistakes. Your account may also be locked or not allowed to use the VPN.",
                 "You use one-time codes" to "Leave the password empty in the profile. UniVPN then asks each time. Some servers ask for the code separately, and others want it directly after the password.",
                 untrusted,
-                "Connected, but the internet doesn't work" to "Your server may only offer the company network. Set \"Send through the VPN\" to \"Only the VPN's own networks\".",
+                "Connected, but the internet doesn't work" to "Your server may only offer the company network. $KEEP_OUTSIDE",
                 names,
                 "The internet stays blocked after the VPN ended" to "That's the kill switch. Connect again, or select Unblock internet on the Dashboard.",
                 "You need help from someone" to "Open Connection History and select the connection to see at which step it ended. In Diagnostics, Copy report makes a text without your addresses or names.",

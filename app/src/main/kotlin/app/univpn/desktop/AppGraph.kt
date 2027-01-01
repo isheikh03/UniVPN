@@ -55,7 +55,7 @@ fun appModule(database: Database, scope: CoroutineScope): Module = module {
     single { Navigator() }
     single { ShellViewModel(get(), get(), get(), scope) }
     single { NetworkViewModel(get(), get(), scope) }
-    single { DashboardViewModel(get(), get(), get(), get(), get<NetworkViewModel>().status, scope) }
+    single { DashboardViewModel(get(), get(), get(), get(), get<NetworkViewModel>().status, get(), scope) }
     single { ProfilesViewModel(get(), get(), get<ConnectionCoordinator>().state, get(), scope) }
     single { TransferViewModel(get(), get(), get(), scope) }
     single { AddVpnViewModel(get(), get(), get(), get(), get(), scope) }

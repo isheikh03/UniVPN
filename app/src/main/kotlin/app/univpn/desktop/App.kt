@@ -112,7 +112,7 @@ private fun Content(destination: Destination, models: AppModels, desktop: Deskto
                 onAdd = { open(Destination.ADD) },
                 onOpenProfile = { models.profiles.reveal(it); open(Destination.PROFILES) },
                 onOpenHistory = { open(Destination.HISTORY) }, onUnblock = models.dashboard::unblock,
-                onCheck = models.dashboard::check, onCopy = ::copyCommand,
+                onCheck = models.dashboard::check, onCopy = ::copyCommand, onKeepInternetOutside = models.dashboard::keepInternetOutside,
             )
         }
         Destination.PROFILES -> {

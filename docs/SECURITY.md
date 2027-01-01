@@ -27,7 +27,9 @@
 | Other users of the computer | Data folder `0700`, database `0600` | `SafetyTest`, `DatabaseTest` |
 | SQL injection | Prepared statements with bound values throughout | Code review |
 
-UniVPN runs without administrator rights and contacts no server. It reads the network state but never the secrets of other connections. The report copied from Diagnostics contains no names or addresses.
+UniVPN runs without administrator rights and contacts no server of its own. After a VPN has connected, it checks once whether websites open. For that it opens a connection to `www.msftconnecttest.com`, `captive.apple.com` and `connectivity-check.ubuntu.com`, which operating systems use for the same question. It sends nothing and closes the connection at once. Only while none of them answers, it tries again every 15 seconds (`PublicWebsites`).
+
+It reads the network state but never the secrets of other connections. The report copied from Diagnostics contains no names or addresses.
 
 ## Known limits
 

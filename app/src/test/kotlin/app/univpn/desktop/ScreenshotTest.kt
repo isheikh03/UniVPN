@@ -240,6 +240,7 @@ class ScreenshotTest {
         val id = all.first().id
         val states = mapOf(
             "connected" to ConnectionState.Connected(id, Instant.now().minusSeconds(4_271), TrafficStats(912_000_000, 48_000_000, 4_820_000, 312_000), TunnelInfo("tun0", listOf("10.8.0.6"), carriesInternet = true, ipv6Bypasses = false, dns = listOf("10.8.0.1"), killSwitch = true)),
+            "no-websites" to ConnectionState.Connected(id, Instant.now().minusSeconds(31), TrafficStats(0, 84_000, 0, 1_900, responding = false), TunnelInfo("tun0", listOf("10.8.0.6"), carriesInternet = true, ipv6Bypasses = false, dns = listOf("10.8.0.1"))),
             "proxy" to ConnectionState.Connected(id, Instant.now().minusSeconds(75), TrafficStats(4_800_000, 312_000, 48_000, 3_100), TunnelInfo(null, emptyList(), false, false, LocalProxyInfo("127.0.0.1:1080", systemWide = false))),
             "connecting" to ConnectionState.InProgress(ConnectionPhase.CONNECTING, id),
             "failed" to ConnectionState.Failed(id, "The server didn't accept your password. Check it and try again."),
@@ -247,7 +248,7 @@ class ScreenshotTest {
         )
         for ((name, connection) in states) runDesktopComposeUiTest(900, 720) {
             setContent {
-                Framed { DashboardScreen(DashboardState(true, all, emptyList(), all.first(), connection, Readiness.Ready, blocked = name == "blocked"), {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+                Framed { DashboardScreen(DashboardState(true, all, emptyList(), all.first(), connection, Readiness.Ready, blocked = name == "blocked", noWebsites = name == "no-websites"), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
             }
             mainClock.autoAdvance = false
             mainClock.advanceTimeBy(700)

@@ -48,6 +48,23 @@ class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? =
         if (guard == null || directive[0] !in CONTACTS || directive.size < 2) directive
         else listOf(directive[0], guard.resolve(lookupName(directive[1]))) + directive.drop(2)
 
+    /** Whether the internet goes through this VPN, when that is certain before the server has said anything. */
+    val carriesInternet: Boolean? = when {
+        !profile.network.allTraffic -> false
+        // The file refuses the server's routes, and the user still chose all traffic.
+        has("route-nopull") || reroutesInternet(document.directives) -> true
+        else -> null
+    }
+
+    /** As in the official OpenVPN, the server decides unless the file or the profile does. [pushed] is what it sent. */
+    fun carriesInternet(pushed: List<List<String>>): Boolean = carriesInternet ?: reroutesInternet(pushed)
+
+    /** The settings depend on whether the internet goes through the VPN, so a wrong guess has to be corrected. */
+    fun dependsOnInternet(ipv6: Boolean) = profile.network.allTraffic && (ipv6 && profile.network.blockIpv6 || windows && profile.network.dns.isNotEmpty())
+
+    /** It can sign in a second time without asking the user for anything again. */
+    val signsInAlone = challenge == null && (!needsPassword || SecretName.PASSWORD in profile.secrets)
+
     val problems = buildList {
         if (servers == 1 && document.directives.none { it[0] == "remote" } && document.connections.isEmpty()) add("The file does not say which server to connect to.")
         if (needsPassword && profile.username.isNullOrBlank()) add("Enter a username for this profile.")
@@ -57,8 +74,11 @@ class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? =
         if (SecretName.openVpn("secret") in profile.secrets) add("This file uses a static key, which current OpenVPN versions no longer support.")
     }
 
-    /** Everything except the keys. [blockIpv6]: the computer has IPv6, so the VPN has to stop it instead of letting it go around. */
-    fun text(blockIpv6: Boolean): String = buildString {
+    /**
+     * Everything except the keys. [ipv6]: the computer has IPv6, so the VPN has to stop it instead of letting it go around.
+     * [internet]: the internet is expected to go through this VPN. OpenVPN still does what the server says about IPv4.
+     */
+    fun text(ipv6: Boolean, internet: Boolean = carriesInternet ?: true): String = buildString {
         fun line(vararg words: String) = appendLine(OpenVpnSyntax.join(words.toList()))
         // Files keep options long after OpenVPN has dropped them, and it would refuse the whole file.
         line("ignore-unknown-option", *DROPPED)
@@ -69,7 +89,7 @@ class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? =
         // Otherwise it waits two minutes for a server that doesn't answer.
         if (!has("connect-timeout") && !has("server-poll-timeout")) line("connect-timeout", "20")
         line("verb", "3")
-        network(profile.network, blockIpv6).forEach { line(*it.toTypedArray()) }
+        network(profile.network, ipv6, internet).forEach { line(*it.toTypedArray()) }
         document.connections.forEach { block ->
             appendLine("<connection>")
             block.forEach { line(*pinned(it).toTypedArray()) }
@@ -112,17 +132,20 @@ class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? =
         if (!has("data-ciphers-fallback")) appendLine("data-ciphers-fallback $cipher")
     }
 
-    private fun network(options: NetworkOptions, blockIpv6: Boolean): List<List<String>> = buildList {
+    private fun network(options: NetworkOptions, ipv6: Boolean, internet: Boolean): List<List<String>> = buildList {
         fun ignore(pushed: String) = add(listOf("pull-filter", "ignore", pushed))
         if (options.allTraffic) {
-            if (options.blockIpv6 && blockIpv6) {
+            // "redirect-private" takes nothing by itself. It only makes sure that the computer's own default route stays in place
+            // when the server asks for all traffic. Adding "redirect-gateway" here would also take the internet away where the server has none to offer.
+            val redirect = if (carriesInternet == true) "redirect-gateway" else "redirect-private"
+            if (options.blockIpv6 && ipv6 && internet) {
                 // Takes all IPv6 into the VPN's adapter and refuses it there. From OpenVPN's manual.
                 ignore("ifconfig-ipv6")
                 ignore("route-ipv6")
                 add(listOf("ifconfig-ipv6", "fd15:53b6:dead::2/64", "fd15:53b6:dead::1"))
-                add(listOf("redirect-gateway", "def1", "ipv6"))
+                add(listOf(redirect, "def1", "ipv6"))
                 add(listOf("block-ipv6"))
-            } else add(listOf("redirect-gateway", "def1"))
+            } else add(listOf(redirect, "def1"))
         } else {
             listOf("redirect-gateway", "redirect-private", "block-outside-dns", "block-ipv6").forEach(::ignore)
         }
@@ -133,7 +156,7 @@ class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? =
             ignore("dns ")
             options.dns.forEach { add(listOf("dhcp-option", if (':' in it) "DNS6" else "DNS", it)) }
             // Windows asks the name servers of every network, unless it is told not to.
-            if (options.allTraffic && windows) add(listOf("block-outside-dns"))
+            if (options.allTraffic && internet && windows) add(listOf("block-outside-dns"))
         }
     }
 
@@ -145,13 +168,26 @@ class OpenVpnConfig(private val profile: VpnProfile, private val guard: Guard? =
         return listOf("route", address, listOf(24, 16, 8, 0).joinToString(".") { "${mask shr it and 0xff}" }, gateway)
     }
 
-    private companion object {
-        val KEYS = listOf("key", "pkcs12", "tls-auth", "tls-crypt", "tls-crypt-v2")
-        const val RANDOM_NAME = "remote-random-hostname"
-        val CONTACTS = setOf("remote", "http-proxy", "socks-proxy")
-        val PEM = Regex("-----BEGIN ([^-]+)-----.*?-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
-        val SOUND_CIPHER = Regex("(AES|CAMELLIA|ARIA)-(128|192|256)-CBC")
-        val DROPPED = arrayOf(
+    internal companion object {
+        /** Whether these options send the internet through the VPN, by asking for it or with routes for all addresses. */
+        fun reroutesInternet(options: List<List<String>>): Boolean {
+            if (options.any { it[0] == "redirect-gateway" && "!ipv4" !in it }) return true
+            val routes = options.filter { it[0] == "route" && it.getOrNull(3) != "net_gateway" }.map { it.getOrNull(1) to it.getOrNull(2) }
+            return ("0.0.0.0" to "0.0.0.0") in routes || ("0.0.0.0" to "128.0.0.0") in routes && ("128.0.0.0" to "128.0.0.0") in routes
+        }
+
+        /** What the server sent, if this is the line of OpenVPN's log that shows it. */
+        fun pushed(message: String): List<List<String>>? =
+            if (!message.startsWith(">LOG:") || REPLY !in message) null
+            else message.substringAfter(REPLY).trimEnd('\'').split(',').map { it.trim().split(' ').filter(String::isNotEmpty) }.filter { it.isNotEmpty() }
+
+        private const val REPLY = "'PUSH_REPLY,"
+        private val KEYS = listOf("key", "pkcs12", "tls-auth", "tls-crypt", "tls-crypt-v2")
+        private const val RANDOM_NAME = "remote-random-hostname"
+        private val CONTACTS = setOf("remote", "http-proxy", "socks-proxy")
+        private val PEM = Regex("-----BEGIN ([^-]+)-----.*?-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
+        private val SOUND_CIPHER = Regex("(AES|CAMELLIA|ARIA)-(128|192|256)-CBC")
+        private val DROPPED = arrayOf(
             "ncp-disable", "key-method", "comp-noadapt", "tun-ipv6", "ifconfig-nowarn", "keysize", "link-mtu", "persist-remote-ip",
             "persist-local-ip", "disable-occ", "ns-cert-type", "udp-mtu", "persist-key", "tls-exit",
         )
